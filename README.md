@@ -24,7 +24,7 @@ Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC.
 2. ✅ Motor 3D: tablero, bombas, explosiones en cadena, movimiento, controles
 3. ✅ Items y power-ups, llave y puerta de salida (skins por imagen o `.glb`)
 4. ✅ Enemigos configurables (vagabundo, perseguidor, bombardero)
-5. ⬜ Caras desde foto (quitar fondo + recorte)
+5. ✅ Caras desde foto o cámara (quitar fondo con MediaPipe + encuadre)
 6. ⬜ AR (WebXR en Android, imagen marcador en iOS)
 7. ⬜ Editor de niveles
 8. ⬜ Nivel de prueba final y pulido
