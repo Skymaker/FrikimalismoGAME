@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1d2340">
+<title>Frikibomber — Juego</title>
+<style>
+  :root{--accent:#ffb703;--panel:rgba(20,24,46,.82);--card:#262d52;--row:#323a68}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;color:#fff;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(ellipse at 50% 30%,#3a4a8c 0%,#1d2340 60%,#11142a 100%);
+    touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+  /* HUD */
+  .hud{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:110px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+  .chip{background:var(--panel);border-radius:999px;padding:6px 12px;font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .chip.warn b{color:#ff6b6b}
+  .topbtns{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(8px + env(safe-area-inset-right));display:flex;gap:6px}
+  .iconbtn{width:44px;height:44px;border-radius:12px;border:0;background:var(--panel);color:#fff;font-size:20px;cursor:pointer}
+
+  /* Controles táctiles */
+  #joy{position:fixed;left:0;bottom:0;width:55%;height:65%}
+  #joyBase{position:absolute;left:110px;bottom:110px;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;
+    background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.30);opacity:.55;transition:opacity .15s}
+  #joyBase.active{opacity:1}
+  #joyKnob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff,#cfd6ff);box-shadow:0 4px 10px rgba(0,0,0,.35)}
+  #bombBtn{position:fixed;right:calc(26px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));
+    width:100px;height:100px;border-radius:50%;border:4px solid #fff;font-size:42px;color:#fff;cursor:pointer;
+    background:radial-gradient(circle at 35% 30%,#ff7b7b,#c1121f);box-shadow:0 7px 0 #7a0c14,0 10px 20px rgba(0,0,0,.4)}
+  #bombBtn.on{transform:translateY(5px);box-shadow:0 2px 0 #7a0c14}
+  body.in-menu .hud,body.in-menu .topbtns,body.in-menu #joy,body.in-menu #bombBtn{display:none}
+
+  /* Overlays */
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;
+    background:rgba(10,12,28,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+  .overlay.hidden{display:none}
+  .card{background:var(--card);border-radius:22px;padding:22px;max-width:440px;width:100%;max-height:92vh;overflow:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
+  .card h1{margin:0 0 4px;font-size:30px;letter-spacing:.5px}
+  .card h2{margin:18px 0 6px;font-size:16px;text-align:left;opacity:.75;text-transform:uppercase;letter-spacing:1px}
+  .card p{opacity:.8;margin:4px 0 14px}
+  .btn{display:block;width:100%;padding:14px;margin:8px 0;border:0;border-radius:14px;font-size:17px;font-weight:800;
+    background:var(--accent);color:#1d1d1d;cursor:pointer}
+  .btn.sec{background:#3a4478;color:#fff}
+  .list{text-align:left}
+  .row{display:flex;gap:6px;align-items:center;padding:8px 8px 8px 12px;border-radius:12px;background:var(--row);margin:6px 0}
+  .row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row small{opacity:.6;display:block;font-size:12px}
+  .row button{border:0;border-radius:10px;width:40px;height:40px;font-size:18px;background:#4a5596;color:#fff;cursor:pointer}
+  .row button.play{background:var(--accent)}
+  .empty{opacity:.6;font-size:14px;padding:6px 2px}
+  #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;
+    background:#11142a;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+  #toast.show{opacity:1}
+  .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;z-index:30;background:#1d2340}
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="in-menu">
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="chip" id="cLives">❤️ <b id="hLives">3</b></div>
+  <div class="chip" id="cTime">⏱ <b id="hTime">3:00</b></div>
+  <div class="chip">💣 <b id="hBombs">1</b></div>
+  <div class="chip">🔥 <b id="hRange">2</b></div>
+</div>
+<div class="topbtns">
+  <button class="iconbtn" id="btnCam" title="Cambiar cámara">🎥</button>
+  <button class="iconbtn" id="btnPause" title="Pausa">⏸</button>
+</div>
+<div id="joy"><div id="joyBase"><div id="joyKnob"></div></div></div>
+<button id="bombBtn" aria-label="Poner bomba">💣</button>
+
+<!-- Menú principal -->
+<div class="overlay" id="menu">
+  <div class="card">
+    <h1>💣 Frikibomber</h1>
+    <p>Fase 1–2 · motor 3D</p>
+    <button class="btn" id="btnPlayTest">▶ Jugar nivel de prueba</button>
+    <h2>Mis niveles</h2>
+    <div class="list" id="levelList"></div>
+    <button class="btn sec" id="btnImport">📂 Importar nivel (.zip / .json)</button>
+  </div>
+</div>
+
+<!-- Pausa -->
+<div class="overlay hidden" id="pause">
+  <div class="card">
+    <h1>⏸ Pausa</h1>
+    <button class="btn" id="btnResume">Continuar</button>
+    <button class="btn sec" id="btnRestart">Reiniciar nivel</button>
+    <button class="btn sec" id="btnExportCur">⬇ Exportar este nivel</button>
+    <button class="btn sec" id="btnMenu">Menú principal</button>
+  </div>
+</div>
+
+<!-- Fin de partida -->
+<div class="overlay hidden" id="over">
+  <div class="card">
+    <h1 id="overTitle">💥 Game Over</h1>
+    <p id="overText"></p>
+    <button class="btn" id="btnRetry">Reintentar</button>
+    <button class="btn sec" id="btnMenu2">Menú principal</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div class="loading" id="loading">Cargando…</div>
+<input type="file" id="fileIn" accept=".zip,.json,application/zip,application/json" hidden>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const $ = s => document.querySelector(s);
+const uid = (p = 'id') => p + '_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/* =====================================================================
+   1. CAPA DE DATOS (compartida con editor.html)
+   ===================================================================== */
+
+/* ---------- Formato de nivel ----------
+  {
+    version: 1, id, name,
+    tiles: ["###...", ...]        // '#' muro fijo · 'B' bloque destructible · '.' suelo
+    player: {x, y},               // casilla de inicio
+    enemies: [{type, x, y}],      // tipos: 'wander' | 'chaser' | 'bomber'   (fase 4)
+    items:   [{type, x, y}],      // si cae sobre 'B' queda oculto           (fase 3)
+    exit:    {x, y} | null,       //                                          (fase 3)
+    rules:   {timeLimit, lives, bombTimer, flameTime, startBombs, startRange, startSpeed, victory},
+    skins: {                      // referencias a assets: cadenas "asset_xxx"
+      player:  {face, color},
+      enemies: {wander:{face,color,speed,hp}, ...},
+      items:   {bomb:asset, ...},
+      blocks:  {wall, crate, floor}
+    }
+  }
+*/
+const LEVEL_VERSION = 1;
+const DEFAULT_RULES = {
+  timeLimit: 180, lives: 3, bombTimer: 2.5, flameTime: 0.6,
+  startBombs: 1, startRange: 2, startSpeed: 3.4, victory: 'enemies-key-exit'
+};
+
+function normalizeLevel(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('Nivel no válido');
+  const L = structuredClone(raw);
+  if (!Array.isArray(L.tiles) || !L.tiles.length) throw new Error('El nivel no tiene casillas');
+  L.version ??= LEVEL_VERSION;
+  L.id ??= uid('level');
+  L.name ??= 'Sin nombre';
+  L.width = Math.max(...L.tiles.map(r => String(r).length));
+  L.height = L.tiles.length;
+  L.tiles = L.tiles.map(r => [...String(r).padEnd(L.width, '#')].map(c => '#B.'.includes(c) ? c : '.').join(''));
+  L.rules = { ...DEFAULT_RULES, ...(L.rules || {}) };
+  L.player = { x: 1, y: 1, ...(L.player || {}) };
+  L.enemies = Array.isArray(L.enemies) ? L.enemies : [];
+  L.items = Array.isArray(L.items) ? L.items : [];
+  L.exit ??= null;
+  const s = L.skins || {};
+  L.skins = { player: s.player || {}, enemies: s.enemies || {}, items: s.items || {}, blocks: s.blocks || {} };
+  return L;
+}
+
+/* ---------- IndexedDB ---------- */
+const Store = (() => {
+  const DB_NAME = 'frikibomber', DB_VER = 1;
+  let dbp = null;
+  const open = () => dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('levels')) d.createObjectStore('levels', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('assets')) d.createObjectStore('assets', { keyPath: 'id' }); // {id,name,kind:'image'|'glb',mime,blob,created}
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const tx = async (store, mode, fn) => {
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode);
+      const req = fn(t.objectStore(store));
+      t.oncomplete = () => res(req?.result);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error);
+    });
+  };
+  return {
+    listLevels: () => tx('levels', 'readonly', s => s.getAll()),
+    getLevel: id => tx('levels', 'readonly', s => s.get(id)),
+    putLevel: L => tx('levels', 'readwrite', s => s.put({ ...L, updated: Date.now() })),
+    deleteLevel: id => tx('levels', 'readwrite', s => s.delete(id)),
+    listAssets: () => tx('assets', 'readonly', s => s.getAll()),
+    getAsset: id => tx('assets', 'readonly', s => s.get(id)),
+    putAsset: a => tx('assets', 'readwrite', s => s.put(a)),
+    deleteAsset: id => tx('assets', 'readwrite', s => s.delete(id)),
+    getMeta: k => tx('meta', 'readonly', s => s.get(k)),
+    setMeta: (k, v) => tx('meta', 'readwrite', s => s.put(v, k)),
+  };
+})();
+
+/* ---------- Exportar / importar .zip ---------- */
+const loadJSZip = async () => (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;
+
+function collectAssetIds(obj, out = new Set()) {
+  if (typeof obj === 'string') { if (obj.startsWith('asset_')) out.add(obj); }
+  else if (obj && typeof obj === 'object') for (const v of Object.values(obj)) collectAssetIds(v, out);
+  return out;
+}
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'model/gltf-binary': 'glb' };
+const slug = s => (s || 'nivel').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'nivel';
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function exportLevelZip(L) {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  const manifest = [];
+  for (const id of collectAssetIds(L.skins)) {
+    const a = await Store.getAsset(id);
+    if (!a) continue;
+    const path = `assets/${id}.${EXT[a.mime] || (a.kind === 'glb' ? 'glb' : 'bin')}`;
+    zip.file(path, a.blob);
+    manifest.push({ id, name: a.name, kind: a.kind, mime: a.mime, path });
+  }
+  const { updated, ...clean } = L;
+  zip.file('level.json', JSON.stringify(clean, null, 2));
+  zip.file('assets.json', JSON.stringify(manifest, null, 2));
+  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(L.name) + '.frikibomber.zip');
+}
+
+async function importLevelFile(file) {
+  let L;
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+    L = normalizeLevel(JSON.parse(await file.text()));
+  } else {
+    const JSZip = await loadJSZip();
+    const zip = await JSZip.loadAsync(file);
+    const lj = zip.file('level.json');
+    if (!lj) throw new Error('El .zip no contiene level.json');
+    L = normalizeLevel(JSON.parse(await lj.async('string')));
+    const mf = zip.file('assets.json');
+    const manifest = mf ? JSON.parse(await mf.async('string')) : [];
+    for (const m of manifest) {
+      const f = zip.file(m.path);
+      if (!f || !String(m.id).startsWith('asset_')) continue;
+      const blob = new Blob([await f.async('arraybuffer')], { type: m.mime || '' });
+      await Store.putAsset({ id: m.id, name: m.name || m.id, kind: m.kind || 'image', mime: m.mime || '', blob, created: Date.now() });
+    }
+  }
+  await Store.putLevel(L);
+  return L;
+}
+
+/* ---------- Carga de assets como texturas ---------- */
+function blobToImage(blob) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('Imagen no válida'));
+    im.src = URL.createObjectURL(blob);
+  });
+}
+async function loadAssetImage(id) {
+  if (!id) return null;
+  try {
+    const a = await Store.getAsset(id);
+    return a && a.kind === 'image' ? await blobToImage(a.blob) : null;
+  } catch { return null; }
+}
+function imageTexture(img, repeatX = 1, repeatY = 1) {
+  const t = new THREE.Texture(img);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+/* ---------- Nivel de prueba integrado ---------- */
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function makeTestLevel() {
+  const W = 15, H = 13, rng = mulberry32(1234);
+  const enemies = [{ type: 'wander', x: 13, y: 1 }, { type: 'chaser', x: 1, y: 11 }, { type: 'bomber', x: 13, y: 11 }, { type: 'wander', x: 7, y: 5 }];
+  const clear = new Set();
+  const keep = (x, y) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => clear.add((x + dx) + ',' + (y + dy)));
+  keep(1, 1); keep(2, 1); keep(1, 2);
+  enemies.forEach(e => keep(e.x, e.y));
+  const tiles = [];
+  for (let y = 0; y < H; y++) {
+    let r = '';
+    for (let x = 0; x < W; x++) {
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || (x % 2 === 0 && y % 2 === 0)) r += '#';
+      else if (!clear.has(x + ',' + y) && rng() < 0.6) r += 'B';
+      else r += '.';
+    }
+    tiles.push(r);
+  }
+  return normalizeLevel({
+    id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
+    items: [], exit: null, rules: {}, skins: { player: { color: '#ffb703' } }
+  });
+}
+
+/* =====================================================================
+   2. RENDER
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
+scene.add(new THREE.HemisphereLight(0xe6ecff, 0x3b2f5c, 1.15));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.position.set(-5, 14, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0008;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+/* Geometrías y materiales compartidos */
+const GEO = {
+  wall: new RoundedBoxGeometry(0.98, 0.9, 0.98, 2, 0.08),
+  crate: new RoundedBoxGeometry(0.84, 0.78, 0.84, 2, 0.1),
+  bomb: new THREE.IcosahedronGeometry(0.33, 1),
+  fuse: new THREE.CylinderGeometry(0.04, 0.05, 0.16, 6),
+  spark: new THREE.IcosahedronGeometry(0.07, 0),
+  flame: new RoundedBoxGeometry(1, 1, 1, 3, 0.45),
+  debris: new THREE.BoxGeometry(0.13, 0.13, 0.13),
+};
+const MAT = {
+  wall: new THREE.MeshStandardMaterial({ color: 0x6c7ae0, roughness: .7, flatShading: true }),
+  crate: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8 }),
+  bomb: new THREE.MeshStandardMaterial({ color: 0x22253f, roughness: .35, metalness: .2, flatShading: true }),
+  fuse: new THREE.MeshStandardMaterial({ color: 0xc9a66b, roughness: .9 }),
+  spark: new THREE.MeshBasicMaterial({ color: 0xfff176 }),
+  flameOuter: new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: .85, depthWrite: false }),
+  flameInner: new THREE.MeshBasicMaterial({ color: 0xffe066 }),
+  debris: new THREE.MeshStandardMaterial({ color: 0xe08a3c, flatShading: true }),
+  slab: new THREE.MeshStandardMaterial({ color: 0x4a3b78, roughness: .9, flatShading: true }),
+};
+
+function canvasTex(w, h, draw, nearest = false) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (nearest) { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
+  else t.anisotropy = 4;
+  return t;
+}
+const crateDefaultTex = canvasTex(128, 128, (x, w, h) => {
+  x.fillStyle = '#f4a259'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#e07b39';
+  for (let i = 0; i < 4; i++) x.fillRect(0, i * 32 + 29, w, 3);
+  x.strokeStyle = '#b85c25'; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12);
+  x.lineWidth = 10; x.beginPath(); x.moveTo(10, 10); x.lineTo(w - 10, h - 10); x.stroke();
+});
+
+function roundRect(x, X, Y, W, H, r) {
+  x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r);
+  x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath();
+}
+
+/* Tarjeta de cara: imagen (o cara por defecto) en un marco redondeado */
+function makeFaceTexture(img, color) {
+  return canvasTex(256, 256, (x, S) => {
+    roundRect(x, 6, 6, S - 12, S - 12, 44); x.fillStyle = '#fff'; x.fill();
+    x.save(); roundRect(x, 20, 20, S - 40, S - 40, 32); x.clip();
+    if (img) {
+      const k = Math.max((S - 40) / img.width, (S - 40) / img.height);
+      const w = img.width * k, h = img.height * k;
+      x.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    } else {
+      x.fillStyle = color; x.fillRect(0, 0, S, S);
+      x.fillStyle = '#fff';
+      x.beginPath(); x.arc(92, 110, 26, 0, 7); x.arc(164, 110, 26, 0, 7); x.fill();
+      x.fillStyle = '#1d1d2e';
+      x.beginPath(); x.arc(98, 114, 12, 0, 7); x.arc(170, 114, 12, 0, 7); x.fill();
+      x.strokeStyle = '#1d1d2e'; x.lineWidth = 10; x.lineCap = 'round';
+      x.beginPath(); x.arc(128, 150, 38, .2 * Math.PI, .8 * Math.PI); x.stroke();
+    }
+    x.restore();
+    x.lineWidth = 10; x.strokeStyle = color; roundRect(x, 11, 11, S - 22, S - 22, 40); x.stroke();
+  });
+}
+
+/* =====================================================================
+   3. MOTOR DEL JUEGO
+   ===================================================================== */
+const FLOOR = 0, WALL = 1, CRATE = 2, BURNING = 3;
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+let G = null;           // estado de la partida actual
+let currentLevel = null;
+let camMode = innerWidth < innerHeight ? 'follow' : 'overview';
+
+const idx = (x, y) => y * G.W + x;
+const tileAt = (x, y) => (x < 0 || y < 0 || x >= G.W || y >= G.H) ? WALL : G.grid[idx(x, y)];
+
+async function startLevel(raw) {
+  const L = normalizeLevel(raw);
+  currentLevel = L;
+  disposeGame();
+  const W = L.width, H = L.height, R = L.rules;
+
+  const root = new THREE.Group();       // en AR se moverá/escalará este grupo
+  const board = new THREE.Group();      // coordenadas de casilla: x → X, y → Z
+  board.position.set(-(W - 1) / 2, 0, -(H - 1) / 2);
+  root.add(board);
+  scene.add(root);
+
+  G = {
+    L, W, H, rules: R, root, board,
+    grid: new Uint8Array(W * H), bombAt: new Array(W * H).fill(null),
+    crates: new Map(), burning: [], bombs: [], flames: new Map(), particles: [],
+    time: R.timeLimit, state: 'playing', shake: 0, hud: {},
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    G.grid[idx(x, y)] = { '#': WALL, 'B': CRATE, '.': FLOOR }[L.tiles[y][x]];
+
+  /* Skins personalizadas */
+  const [wallImg, crateImg, floorImg, faceImg] = await Promise.all([
+    loadAssetImage(L.skins.blocks.wall), loadAssetImage(L.skins.blocks.crate),
+    loadAssetImage(L.skins.blocks.floor), loadAssetImage(L.skins.player.face)]);
+  if (G.L !== L) return; // se cambió de nivel mientras cargaba
+
+  /* Base y suelo */
+  const slab = new THREE.Mesh(new RoundedBoxGeometry(W + 0.5, 0.5, H + 0.5, 2, 0.15), MAT.slab);
+  slab.position.set((W - 1) / 2, -0.25, (H - 1) / 2);
+  slab.receiveShadow = true;
+  board.add(slab);
+  const floorMap = floorImg ? imageTexture(floorImg, W, H) : canvasTex(W, H, (x) => {
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      x.fillStyle = (i + j) % 2 ? '#7cc576' : '#8fd685'; x.fillRect(i, j, 1, 1);
+    }
+  }, true);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorMap, roughness: .95 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set((W - 1) / 2, 0.002, (H - 1) / 2);
+  floor.receiveShadow = true;
+  board.add(floor);
+  G.disposables = [slab.geometry, floor.geometry, floor.material, floorMap];
+
+  /* Muros fijos (instanciados) */
+  const wallMat = wallImg ? new THREE.MeshStandardMaterial({ map: imageTexture(wallImg), roughness: .8 }) : MAT.wall;
+  const nWalls = G.grid.reduce((n, t) => n + (t === WALL), 0);
+  const walls = new THREE.InstancedMesh(GEO.wall, wallMat, nWalls);
+  const m4 = new THREE.Matrix4();
+  let k = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    if (G.grid[idx(x, y)] === WALL) walls.setMatrixAt(k++, m4.makeTranslation(x, 0.45, y));
+  walls.castShadow = walls.receiveShadow = true;
+  board.add(walls);
+  if (wallImg) G.disposables.push(wallMat, wallMat.map);
+
+  /* Bloques destructibles */
+  const crateMat = crateImg ? new THREE.MeshStandardMaterial({ map: imageTexture(crateImg), roughness: .8 })
+                            : new THREE.MeshStandardMaterial({ map: crateDefaultTex, roughness: .8 });
+  G.crateMat = crateMat;
+  G.disposables.push(crateMat);
+  if (crateImg) G.disposables.push(crateMat.map);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G.grid[idx(x, y)] === CRATE) {
+    const m = new THREE.Mesh(GEO.crate, crateMat);
+    m.position.set(x, 0.39, y);
+    m.rotation.y = (((x * 7 + y * 13) % 5) - 2) * 0.03;
+    m.castShadow = m.receiveShadow = true;
+    board.add(m);
+    G.crates.set(idx(x, y), m);
+  }
+
+  /* Jugador */
+  const color = L.skins.player.color || '#ffb703';
+  const faceTex = makeFaceTexture(faceImg, color);
+  G.disposables.push(faceTex);
+  G.player = makePlayer(L.player.x, L.player.y, color, faceTex);
+  board.add(G.player.mesh);
+
+  /* Sombra del sol ajustada al tablero */
+  const ext = Math.max(W, H) / 2 + 2;
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 40 });
+  sun.shadow.camera.updateProjectionMatrix();
+
+  snapCamera = true;
+  updateHud(true);
+  setScreen(null);
+  Store.setMeta('lastLevel', L.id).catch(() => {});
+}
+
+function disposeGame() {
+  if (!G) return;
+  scene.remove(G.root);
+  G.disposables?.forEach(d => d.dispose?.());
+  G.player?.mesh.userData.parts.card.material.dispose();
+  G = null;
+}
+
+/* ---------- Jugador ---------- */
+function makePlayer(x, y, color, faceTex) {
+  const R = G.rules;
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: .55 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2d42, flatShading: true, roughness: .7 });
+  G.disposables.push(skin, dark);
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.22, 3, 8), skin);
+  body.position.y = 0.5;
+  const legGeo = new THREE.BoxGeometry(0.11, 0.24, 0.13); legGeo.translate(0, -0.12, 0);
+  const armGeo = new THREE.CapsuleGeometry(0.055, 0.16, 2, 6); armGeo.translate(0, -0.1, 0);
+  G.disposables.push(body.geometry, legGeo, armGeo);
+  const legL = new THREE.Mesh(legGeo, dark), legR = new THREE.Mesh(legGeo, dark);
+  legL.position.set(-0.09, 0.28, 0); legR.position.set(0.09, 0.28, 0);
+  const armL = new THREE.Mesh(armGeo, skin), armR = new THREE.Mesh(armGeo, skin);
+  armL.position.set(-0.26, 0.64, 0); armR.position.set(0.26, 0.64, 0);
+  armL.rotation.z = -0.25; armR.rotation.z = 0.25;
+  [body, legL, legR, armL, armR].forEach(m => { m.castShadow = true; g.add(m); });
+
+  // Tarjeta de cara: un Sprite siempre mira a la cámara (también en AR)
+  const card = new THREE.Sprite(new THREE.SpriteMaterial({ map: faceTex }));
+  card.center.set(0.5, 0.04);
+  card.scale.set(0.64, 0.64, 1);
+  card.position.y = 0.74;
+  g.add(card);
+
+  g.position.set(x, 0, y);
+  g.userData.parts = { body, legL, legR, armL, armR, card };
+  return {
+    mesh: g, x, y, startX: x, startY: y, angle: 0, anim: 0, moving: false,
+    speed: R.startSpeed, maxBombs: R.startBombs, range: R.startRange, activeBombs: 0,
+    lives: R.lives, invuln: 1.5, alive: true, deathT: 0, passBombs: new Set(),
+  };
+}
+
+/* ---------- Movimiento por casillas con asistencia en esquinas ---------- */
+function passable(x, y, ent) {
+  if (tileAt(x, y) !== FLOOR) return false;
+  const b = G.bombAt[idx(x, y)];
+  return !b || ent.passBombs.has(b);
+}
+
+// Mueve 'ent' a lo largo del eje ax ('x' | 'y') en sentido dir (±1). Devuelve la distancia recorrida.
+function moveAxis(ent, ax, dir, dist) {
+  const p = ax === 'x' ? 'y' : 'x';
+  const at = (a, l) => ax === 'x' ? [a, l] : [l, a];
+  const cur = Math.round(ent[ax]);
+  let lane = Math.round(ent[p]);
+  let moved = 0;
+  let off = lane - ent[p];
+
+  if (Math.abs(off) > 1e-4) {
+    // Fuera de carril: deslizarse hacia el carril libre más cercano (asistencia en esquinas)
+    if (!passable(...at(cur + dir, lane), ent)) {
+      const other = lane - Math.sign(off);
+      if (1 - Math.abs(off) < 0.45 && passable(...at(cur + dir, other), ent) && passable(...at(cur, other), ent)) {
+        lane = other; off = lane - ent[p];
+      } else return 0;
+    }
+    const s = Math.min(Math.abs(off), dist);
+    ent[p] += Math.sign(off) * s; dist -= s; moved += s;
+    if (Math.abs(lane - ent[p]) > 1e-4) return moved;
+    ent[p] = lane;
+  }
+  let next = ent[ax] + dir * dist;
+  if (!passable(...at(cur + dir, lane), ent)) {
+    // Casilla siguiente bloqueada: como mucho hasta el centro de la actual
+    const limit = (ent[ax] - cur) * dir > 0 ? ent[ax] : cur;
+    if ((next - limit) * dir > 0) next = limit;
+  }
+  moved += Math.abs(next - ent[ax]);
+  ent[ax] = next;
+  return moved;
+}
+
+function updatePlayer(dt) {
+  const P = G.player, parts = P.mesh.userData.parts;
+  if (!P.alive) {
+    P.deathT += dt;
+    P.mesh.rotation.y += dt * 14;
+    const s = Math.max(0.01, 1 - P.deathT / 0.9);
+    P.mesh.scale.setScalar(s);
+    if (P.deathT > 1.6) {
+      if (P.lives > 0) respawnPlayer();
+      else endGame(false, 'Te has quedado sin vidas.');
+    }
+    return;
+  }
+  if (P.invuln > 0) { P.invuln -= dt; P.mesh.visible = P.invuln <= 0 || Math.floor(P.invuln * 12) % 2 === 0; }
+
+  const v = inputToBoard();
+  let moved = 0, fx = 0, fy = 0;
+  const mag = Math.hypot(v.x, v.y);
+  if (mag > 0.25) {
+    // Eje principal = el dominante; si está bloqueado y hay componente secundaria, se prueba el otro
+    const primary = Math.abs(v.x) >= Math.abs(v.y) ? 'x' : 'y';
+    const secondary = primary === 'x' ? 'y' : 'x';
+    const order = [primary];
+    if (Math.abs(v[secondary]) > 0.3 * mag) order.push(secondary);
+    for (const ax of order) {
+      const d = Math.sign(v[ax]);
+      moved = moveAxis(P, ax, d, P.speed * dt);
+      if (moved > 1e-4 || ax === primary) { fx = ax === 'x' ? d : 0; fy = ax === 'y' ? d : 0; }
+      if (moved > 1e-4) break;
+    }
+    if (fx || fy) {
+      const target = Math.atan2(fx, fy);
+      const d = ((target - P.angle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      P.angle += d * Math.min(1, dt * 16);
+    }
+  }
+  P.moving = moved > 1e-4;
+
+  // Dejar de "atravesar" las bombas propias al salir de su casilla
+  for (const b of P.passBombs) if (Math.abs(P.x - b.x) >= 0.98 || Math.abs(P.y - b.y) >= 0.98) P.passBombs.delete(b);
+
+  // Animación
+  P.anim += dt * (P.moving ? P.speed * 3.6 : 0);
+  const swing = P.moving ? Math.sin(P.anim) * 0.7 : parts.legL.rotation.x * Math.max(0, 1 - dt * 12);
+  parts.legL.rotation.x = swing; parts.legR.rotation.x = -swing;
+  parts.armL.rotation.x = -swing * 0.8; parts.armR.rotation.x = swing * 0.8;
+  const bob = P.moving ? Math.abs(Math.sin(P.anim)) * 0.04 : Math.sin(performance.now() / 400) * 0.008;
+  parts.body.position.y = 0.5 + bob;
+  parts.card.position.y = 0.74 + bob;
+  P.mesh.position.set(P.x, 0, P.y);
+  P.mesh.rotation.y = P.angle;
+
+  // Daño por llamas
+  if (P.invuln <= 0 && G.flames.has(idx(Math.round(P.x), Math.round(P.y)))) killPlayer();
+}
+
+function killPlayer() {
+  const P = G.player;
+  if (!P.alive) return;
+  P.alive = false; P.deathT = 0; P.lives--;
+  P.mesh.visible = true;
+  Sfx.die();
+  updateHud();
+}
+function respawnPlayer() {
+  const P = G.player;
+  Object.assign(P, { x: P.startX, y: P.startY, alive: true, invuln: 2.5, angle: 0, passBombs: new Set() });
+  P.mesh.scale.setScalar(1);
+  P.mesh.rotation.y = 0;
+}
+
+/* ---------- Bombas y explosiones ---------- */
+function makeBombMesh() {
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(GEO.bomb, MAT.bomb); ball.position.y = 0.33; ball.castShadow = true;
+  const fuse = new THREE.Mesh(GEO.fuse, MAT.fuse); fuse.position.set(0.08, 0.68, 0); fuse.rotation.z = -0.4;
+  const spark = new THREE.Mesh(GEO.spark, MAT.spark); spark.position.set(0.13, 0.77, 0);
+  g.add(ball, fuse, spark);
+  g.userData = { ball, spark };
+  return g;
+}
+
+function placeBomb() {
+  if (!G || G.state !== 'playing') return;
+  const P = G.player;
+  if (!P.alive || P.activeBombs >= P.maxBombs) return;
+  const x = Math.round(P.x), y = Math.round(P.y), i = idx(x, y);
+  if (G.bombAt[i] || G.grid[i] !== FLOOR) return;
+  const b = { x, y, t: G.rules.bombTimer, total: G.rules.bombTimer, range: P.range, owner: P, mesh: makeBombMesh(), exploded: false };
+  b.mesh.position.set(x, 0, y);
+  b.mesh.scale.setScalar(0.3);
+  G.board.add(b.mesh);
+  G.bombs.push(b);
+  G.bombAt[i] = b;
+  P.activeBombs++;
+  P.passBombs.add(b);
+  Sfx.place();
+  updateHud();
+}
+
+function removeBomb(b) {
+  G.bombs.splice(G.bombs.indexOf(b), 1);
+  G.bombAt[idx(b.x, b.y)] = null;
+  G.board.remove(b.mesh);
+  b.owner.activeBombs--;
+  b.owner.passBombs?.delete(b);
+}
+
+function explode(b) {
+  if (b.exploded) return;
+  b.exploded = true;
+  removeBomb(b);
+  addFlame(b.x, b.y, 'c');
+  for (const [dx, dy] of DIRS) {
+    for (let i = 1; i <= b.range; i++) {
+      const x = b.x + dx * i, y = b.y + dy * i, t = tileAt(x, y);
+      if (t === WALL || t === BURNING) break;
+      if (t === CRATE) { burnCrate(x, y); break; }
+      addFlame(x, y, dx ? 'h' : 'v');
+      if (G.bombAt[idx(x, y)]) break; // la reacción en cadena la dispara la llama
+    }
+  }
+  G.shake = Math.min(0.25, G.shake + 0.12);
+  Sfx.boom();
+  updateHud();
+}
+
+const flamePool = [];
+function getFlameMesh() {
+  let m = flamePool.pop();
+  if (!m) {
+    m = new THREE.Mesh(GEO.flame, MAT.flameOuter);
+    const core = new THREE.Mesh(GEO.flame, MAT.flameInner);
+    core.scale.set(0.6, 0.7, 0.6);
+    m.add(core);
+  }
+  return m;
+}
+const FLAME_SHAPE = { c: [0.86, 0.86], h: [1.02, 0.6], v: [0.6, 1.02] };
+function addFlame(x, y, shape) {
+  const i = idx(x, y);
+  let f = G.flames.get(i);
+  if (f) { f.life = f.max; if (f.shape !== shape) f.shape = 'c'; return; }
+  const mesh = getFlameMesh();
+  mesh.position.set(x, 0.3, y);
+  G.board.add(mesh);
+  G.flames.set(i, { x, y, shape, life: G.rules.flameTime, max: G.rules.flameTime, mesh });
+}
+
+function burnCrate(x, y) {
+  const i = idx(x, y), mesh = G.crates.get(i);
+  G.grid[i] = BURNING;
+  G.burning.push({ i, x, y, t: 0.45, mesh });
+  for (let n = 0; n < 7; n++) spawnDebris(x, y);
+}
+
+const debrisPool = [];
+function spawnDebris(x, y) {
+  const m = debrisPool.pop() || new THREE.Mesh(GEO.debris, MAT.debris);
+  m.position.set(x + (Math.random() - .5) * .5, 0.4 + Math.random() * .3, y + (Math.random() - .5) * .5);
+  m.scale.setScalar(0.6 + Math.random() * 0.8);
+  G.board.add(m);
+  G.particles.push({ m, vx: (Math.random() - .5) * 4, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 4, life: 0.7 + Math.random() * .4 });
+}
+
+function updateWorld(dt) {
+  // Bombas: cuenta atrás, pulso y detonación por llama (reacción en cadena)
+  for (const b of [...G.bombs]) {
+    b.t -= dt;
+    if (b.t <= 0 || G.flames.has(idx(b.x, b.y))) { explode(b); continue; }
+    const u = b.mesh.userData, grow = Math.min(1, b.mesh.scale.x + dt * 6);
+    const urgency = 1 - b.t / b.total;
+    const pulse = 1 + Math.sin(performance.now() / (120 - urgency * 80)) * (0.05 + urgency * 0.07);
+    b.mesh.scale.setScalar(grow * pulse);
+    u.spark.scale.setScalar(0.7 + Math.random() * 0.8);
+  }
+  // Llamas
+  for (const [i, f] of G.flames) {
+    f.life -= dt;
+    if (f.life <= 0) { G.board.remove(f.mesh); flamePool.push(f.mesh); G.flames.delete(i); continue; }
+    const age = f.max - f.life;
+    const k = Math.min(1, age / 0.08) * Math.min(1, f.life / 0.2);
+    const [sx, sz] = FLAME_SHAPE[f.shape];
+    const flick = 0.92 + Math.random() * 0.12;
+    f.mesh.scale.set(sx * (0.4 + 0.6 * k) * flick, (0.75 + Math.random() * 0.15) * k + 0.05, sz * (0.4 + 0.6 * k) * flick);
+    f.mesh.position.y = 0.32 + Math.sin(age * 40 + f.x * 3 + f.y) * 0.03;
+  }
+  // Bloques ardiendo
+  for (let n = G.burning.length - 1; n >= 0; n--) {
+    const c = G.burning[n];
+    c.t -= dt;
+    const s = Math.max(0.01, c.t / 0.45);
+    c.mesh.scale.set(s, s, s);
+    c.mesh.rotation.y += dt * 8;
+    if (c.t <= 0) {
+      G.board.remove(c.mesh);
+      G.crates.delete(c.i);
+      G.grid[c.i] = FLOOR;
+      G.burning.splice(n, 1);
+    }
+  }
+  // Partículas
+  for (let n = G.particles.length - 1; n >= 0; n--) {
+    const p = G.particles[n];
+    p.life -= dt; p.vy -= 14 * dt;
+    p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+    p.m.rotation.x += dt * 9; p.m.rotation.z += dt * 7;
+    if (p.m.position.y < 0.07) { p.m.position.y = 0.07; p.vy *= -0.35; p.vx *= .6; p.vz *= .6; }
+    if (p.life <= 0) { G.board.remove(p.m); debrisPool.push(p.m); G.particles.splice(n, 1); }
+  }
+}
+
+function update(dt) {
+  G.time -= dt;
+  if (G.time <= 0) { G.time = 0; endGame(false, '¡Se acabó el tiempo!'); return; }
+  updatePlayer(dt);
+  if (G.state !== 'playing') return;
+  updateWorld(dt);
+  updateHud();
+}
+
+function endGame(won, text) {
+  if (G.state === 'over') return;
+  G.state = 'over';
+  $('#overTitle').textContent = won ? '🏆 ¡Victoria!' : '💥 Game Over';
+  $('#overText').textContent = text;
+  setScreen('over');
+}
+
+/* ---------- Cámara ---------- */
+const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), tmpV = new THREE.Vector3();
+let snapCamera = true;
+function updateCamera(dt) {
+  if (!G) return;
+  const el = THREE.MathUtils.degToRad(camMode === 'follow' ? 56 : 62);
+  let dist;
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  if (camMode === 'follow') {
+    const P = G.player;
+    camTarget.set(P.x - (G.W - 1) / 2, 0, P.y - (G.H - 1) / 2 + 0.3);
+    dist = Math.max(8.5, 3.6 / Math.tan(hfov / 2)); // ~7 casillas de ancho también en vertical
+  } else {
+    camTarget.set(0, 0, 0.4);
+    const halfW = G.W / 2 + 0.6, halfD = (G.H / 2 + 0.6) * Math.sin(el) + 0.5;
+    dist = Math.max(halfW / Math.tan(hfov / 2), halfD / Math.tan(vfov / 2)) * 1.08 + 1.2;
+  }
+  camPos.set(camTarget.x, camTarget.y + Math.sin(el) * dist, camTarget.z + Math.cos(el) * dist);
+  const k = snapCamera ? 1 : 1 - Math.exp(-dt * 6);
+  snapCamera = false;
+  camera.position.lerp(camPos, k);
+  camera.userData.look = (camera.userData.look || camTarget.clone()).lerp(camTarget, k);
+  camera.lookAt(camera.userData.look);
+  if (G.shake > 0) {
+    camera.position.add(tmpV.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(G.shake));
+    G.shake = Math.max(0, G.shake - dt * 0.8);
+  }
+}
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+/* =====================================================================
+   4. ENTRADA: joystick táctil, botón de bomba y teclado (para PC)
+   ===================================================================== */
+const input = { jx: 0, jy: 0, keys: new Set() };
+const joy = $('#joy'), joyBase = $('#joyBase'), joyKnob = $('#joyKnob');
+let joyId = null, joyOx = 0, joyOy = 0;
+const JOY_R = 55;
+
+joy.addEventListener('pointerdown', e => {
+  if (joyId !== null) return;
+  Sfx.unlock();
+  joyId = e.pointerId;
+  try { joy.setPointerCapture(e.pointerId); } catch { /* sin captura: seguimos con los eventos normales */ }
+  const r = joy.getBoundingClientRect();
+  joyOx = e.clientX; joyOy = e.clientY;
+  joyBase.style.left = (e.clientX - r.left) + 'px';
+  joyBase.style.top = (e.clientY - r.top) + 'px';
+  joyBase.style.bottom = 'auto';
+  joyBase.classList.add('active');
+  moveJoy(e);
+});
+joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
+const endJoy = e => {
+  if (e.pointerId !== joyId) return;
+  joyId = null; input.jx = input.jy = 0;
+  joyKnob.style.transform = '';
+  joyBase.classList.remove('active');
+  joyBase.style.top = ''; joyBase.style.left = ''; joyBase.style.bottom = '';
+};
+joy.addEventListener('pointerup', endJoy);
+joy.addEventListener('pointercancel', endJoy);
+function moveJoy(e) {
+  let dx = e.clientX - joyOx, dy = e.clientY - joyOy;
+  const d = Math.hypot(dx, dy);
+  if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
+  joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  input.jx = dx / JOY_R; input.jy = dy / JOY_R;
+}
+
+const bombBtn = $('#bombBtn');
+bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); Sfx.unlock(); bombBtn.classList.add('on'); placeBomb(); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => bombBtn.addEventListener(ev, () => bombBtn.classList.remove('on')));
+
+const KEYMAP = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
+addEventListener('keydown', e => {
+  if (KEYMAP[e.code]) { input.keys.add(KEYMAP[e.code]); e.preventDefault(); }
+  if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { Sfx.unlock(); placeBomb(); e.preventDefault(); }
+  if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+});
+addEventListener('keyup', e => { if (KEYMAP[e.code]) input.keys.delete(KEYMAP[e.code]); });
+addEventListener('blur', () => input.keys.clear());
+
+// Convierte la entrada (pantalla) a dirección en el tablero, relativa a la cámara.
+// Así funcionará igual cuando el tablero esté girado en AR.
+const fwdV = new THREE.Vector3(), qInv = new THREE.Quaternion();
+function inputToBoard() {
+  let ix = input.jx, iy = input.jy;
+  const K = input.keys;
+  if (K.size) { ix = (K.has('r') ? 1 : 0) - (K.has('l') ? 1 : 0); iy = (K.has('d') ? 1 : 0) - (K.has('u') ? 1 : 0); }
+  if (!ix && !iy) return { x: 0, y: 0 };
+  camera.getWorldDirection(fwdV);
+  G.root.getWorldQuaternion(qInv).invert();
+  fwdV.applyQuaternion(qInv); fwdV.y = 0;
+  if (fwdV.lengthSq() < 1e-6) fwdV.set(0, 0, -1);
+  fwdV.normalize();
+  const rx = -fwdV.z, rz = fwdV.x; // derecha de la cámara sobre el tablero
+  return { x: rx * ix - fwdV.x * iy, y: rz * ix - fwdV.z * iy };
+}
+
+/* =====================================================================
+   5. SONIDO (sintetizado con WebAudio)
+   ===================================================================== */
+const Sfx = {
+  ctx: null,
+  unlock() {
+    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(f0, f1, dur, type = 'square', vol = 0.06) {
+    const c = this.ctx; if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur);
+  },
+  noise(dur, vol, f0, f1) {
+    const c = this.ctx; if (!c) return;
+    const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+    src.buffer = buf; flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(f0, t); flt.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    src.connect(flt).connect(g).connect(c.destination); src.start(t);
+  },
+  place() { this.tone(520, 260, 0.09, 'square', 0.05); },
+  boom() { this.noise(0.6, 0.5, 2200, 80); this.tone(120, 40, 0.35, 'sine', 0.25); },
+  die() { this.tone(660, 90, 0.7, 'sawtooth', 0.06); },
+};
+
+/* =====================================================================
+   6. HUD, MENÚS Y PANTALLAS
+   ===================================================================== */
+function updateHud(force) {
+  if (!G) return;
+  const P = G.player, h = G.hud;
+  const set = (id, v) => { if (force || h[id] !== v) { h[id] = v; $('#' + id).textContent = v; } };
+  const s = Math.ceil(G.time);
+  set('hLives', String(Math.max(0, P.lives)));
+  set('hTime', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+  set('hBombs', `${P.maxBombs - P.activeBombs}/${P.maxBombs}`);
+  set('hRange', String(P.range));
+  $('#cTime').classList.toggle('warn', s <= 20);
+}
+
+function setScreen(name) {
+  for (const id of ['menu', 'pause', 'over']) $('#' + id).classList.toggle('hidden', id !== name);
+  document.body.classList.toggle('in-menu', name === 'menu');
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function togglePause() {
+  if (!G) return;
+  if (G.state === 'playing') { G.state = 'paused'; setScreen('pause'); }
+  else if (G.state === 'paused') { G.state = 'playing'; setScreen(null); }
+}
+
+async function showMenu() {
+  if (G && G.state !== 'over') G.state = 'menu';
+  setScreen('menu');
+  await refreshLevelList();
+}
+
+async function refreshLevelList() {
+  const list = $('#levelList');
+  let levels = [];
+  try { levels = (await Store.listLevels()).sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
+  catch (e) { list.innerHTML = '<div class="empty">No se puede acceder al almacenamiento del navegador.</div>'; return; }
+  const rows = [{ id: 'builtin-test', name: 'Nivel de prueba', builtin: true }, ...levels];
+  list.innerHTML = '';
+  for (const L of rows) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.textContent = L.name;
+    const sub = document.createElement('small');
+    sub.textContent = L.builtin ? 'Integrado' : (L.width ? `${L.width}×${L.height}` : '') + (L.updated ? ' · ' + new Date(L.updated).toLocaleDateString() : '');
+    name.appendChild(sub);
+    row.appendChild(name);
+    const btn = (txt, cls, title, fn) => { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.title = title; b.onclick = fn; row.appendChild(b); };
+    btn('▶', 'play', 'Jugar', () => playLevelById(L.id));
+    btn('⬇', '', 'Exportar .zip', async () => { try { await exportLevelZip(L.builtin ? makeTestLevel() : L); } catch (e) { toast('Error al exportar: ' + e.message); } });
+    if (!L.builtin) btn('🗑', '', 'Borrar', async () => {
+      if (!confirm(`¿Borrar "${L.name}"? No se puede deshacer.`)) return;
+      await Store.deleteLevel(L.id); refreshLevelList();
+    });
+    list.appendChild(row);
+  }
+}
+
+async function playLevelById(id) {
+  Sfx.unlock();
+  try {
+    const L = id === 'builtin-test' ? makeTestLevel() : await Store.getLevel(id);
+    if (!L) throw new Error('No se encuentra el nivel');
+    await startLevel(L);
+  } catch (e) { toast('No se pudo cargar: ' + e.message); showMenu(); }
+}
+
+$('#btnPlayTest').onclick = () => playLevelById('builtin-test');
+$('#btnImport').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { const L = await importLevelFile(f); toast(`Importado: ${L.name}`); refreshLevelList(); }
+  catch (err) { toast('Error al importar: ' + err.message); }
+};
+$('#btnPause').onclick = togglePause;
+$('#btnResume').onclick = togglePause;
+$('#btnRestart').onclick = () => currentLevel && startLevel(currentLevel);
+$('#btnRetry').onclick = () => currentLevel && startLevel(currentLevel);
+$('#btnExportCur').onclick = async () => { try { await exportLevelZip(currentLevel); } catch (e) { toast('Error al exportar: ' + e.message); } };
+$('#btnMenu').onclick = showMenu;
+$('#btnMenu2').onclick = showMenu;
+$('#btnCam').onclick = () => { camMode = camMode === 'follow' ? 'overview' : 'follow'; toast(camMode === 'follow' ? 'Cámara: seguir' : 'Cámara: tablero completo'); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && G?.state === 'playing') togglePause(); });
+
+/* =====================================================================
+   7. BUCLE PRINCIPAL (setAnimationLoop → compatible con WebXR)
+   ===================================================================== */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(0.05, clock.getDelta());
+  if (G && G.state === 'playing') update(dt);
+  updateCamera(dt);
+  renderer.render(scene, camera);
+});
+
+/* Arranque: ?level=<id> abre directamente un nivel guardado (lo usará el editor) */
+(async () => {
+  $('#loading').remove();
+  const id = new URLSearchParams(location.search).get('level');
+  if (id) await playLevelById(id);
+  else await showMenu();
+})();
+
+// Para depurar desde la consola
+window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile };
+</script>
+</body>
+</html>
