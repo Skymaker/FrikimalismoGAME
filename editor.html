@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2340">
+<title>Frikibomber — Editor de niveles</title>
+<style>
+  :root{--accent:#ffb703;--bg:#1d2340;--panel:#262d52;--row:#323a68;--line:#3d4680;--bad:#ff6b6b;--warn:#ffd166;--ok:#06d6a0}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;color:#fff;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
+  body{display:flex;flex-direction:column;overflow:hidden}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .hidden{display:none!important}
+
+  /* Barra superior */
+  #top{display:flex;align-items:center;gap:6px;padding:8px calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+    background:#151a33;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #top .logo{font-weight:900;font-size:16px;white-space:nowrap;text-decoration:none;color:#fff;padding:0 4px}
+  #lvName{flex:1;min-width:120px;background:var(--row);border:1px solid transparent;border-radius:10px;padding:8px 10px;font-weight:700}
+  #lvName:focus{outline:none;border-color:var(--accent)}
+  #dirty{width:10px;height:10px;border-radius:50%;background:var(--warn);flex:none}
+  .tb{border:0;border-radius:10px;padding:8px 11px;background:#3a4478;font-weight:700;white-space:nowrap}
+  .tb:disabled{opacity:.35;cursor:default}
+  .tb.main{background:var(--accent);color:#1d1d1d}
+  .tb.icon{width:38px;padding:8px 0}
+
+  /* Distribución: panel lateral | mapa | 3D */
+  #main{flex:1;display:grid;grid-template-columns:310px minmax(0,1fr) minmax(0,1fr);min-height:0}
+  #main.no3d{grid-template-columns:310px minmax(0,1fr) 0}
+  #main.no3d #prevWrap{display:none}
+  #side{background:var(--panel);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+  .tabs{display:flex;gap:2px;padding:6px 6px 0;background:#1f2546}
+  .tabs button{flex:1;border:0;border-radius:10px 10px 0 0;padding:8px 2px;background:transparent;font-weight:700;font-size:12px;opacity:.7}
+  .tabs button.on{background:var(--panel);opacity:1}
+  .tabs button b{display:block;font-size:18px}
+  .panel{flex:1;overflow:auto;padding:10px 12px 30px}
+  .panel h3{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:1px;opacity:.65}
+  .panel h3:first-child{margin-top:2px}
+  .hint{font-size:12px;opacity:.65;line-height:1.4;margin:6px 0}
+
+  /* Herramientas */
+  .tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+  .tool{border:2px solid transparent;border-radius:12px;background:var(--row);padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;line-height:1.15;text-align:center;min-height:58px}
+  .tool i{font-style:normal;font-size:22px;line-height:1.1}
+  .tool.on{border-color:var(--accent);background:#46508f}
+  .sw{display:inline-block;width:22px;height:22px;border-radius:6px}
+
+  /* Formularios */
+  .f{display:flex;align-items:center;gap:8px;margin:6px 0}
+  .f label{flex:1;min-width:0}
+  .f input[type=number],.f select,.f input[type=text]{background:var(--row);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:96px}
+  .f select{width:150px}
+  .f input[type=color]{width:40px;height:30px;border:0;background:none;padding:0}
+  .f input[type=checkbox]{transform:scale(1.25)}
+  .btn{display:block;width:100%;border:0;border-radius:10px;padding:9px;margin:6px 0;background:#3a4478;font-weight:700}
+  .btn.main{background:var(--accent);color:#1d1d1d}
+  .btn.bad{background:#8c2f39}
+  .two{display:flex;gap:6px}.two>*{flex:1}
+  .mini{border:0;border-radius:8px;background:#4a5596;width:30px;height:30px;flex:none}
+  .box{background:var(--row);border-radius:12px;padding:8px 10px;margin:8px 0}
+  .box>b{display:flex;align-items:center;gap:8px}
+  .rng{width:100%}
+
+  /* Selector de asset */
+  .slot{display:flex;align-items:center;gap:6px;margin:6px 0}
+  .slot>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .slot select{width:120px;background:var(--row);border:1px solid var(--line);border-radius:8px;padding:5px}
+  .thumb{width:32px;height:32px;border-radius:8px;background:#1d2340 center/contain no-repeat;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px}
+
+  /* Gestor de assets */
+  .assets{display:flex;flex-direction:column;gap:6px}
+  .asset{display:flex;align-items:center;gap:8px;background:var(--row);border-radius:12px;padding:6px}
+  .asset .thumb{width:46px;height:46px}
+  .asset div{flex:1;min-width:0}
+  .asset input{width:100%;background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 4px;font-weight:700}
+  .asset input:focus{border-color:var(--line);outline:none}
+  .asset small{display:block;opacity:.6;padding-left:5px}
+  .tag{display:inline-block;background:#46508f;border-radius:6px;padding:0 5px;margin-left:3px;font-size:11px}
+  .tag.use{background:#2a7a5b}
+
+  /* Mapa 2D */
+  #gridWrap{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 30%,#2e3a73,#1d2340 70%)}
+  #gridBox{flex:1;position:relative;min-height:0}
+  #grid{position:absolute;touch-action:none;cursor:crosshair}
+  #status{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;background:#151a33;border-top:1px solid var(--line);font-size:12px;min-height:32px}
+  #coords{opacity:.6;white-space:nowrap;min-width:54px}
+  #issues{flex:1;display:flex;flex-wrap:wrap;gap:4px 10px}
+  #issues .bad{color:var(--bad)}#issues .warn{color:var(--warn)}#issues .ok{color:var(--ok)}
+  #prevWrap{position:relative;border-left:1px solid var(--line);min-width:0}
+  #prev{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+  #prevBar{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:6px;align-items:center;pointer-events:none}
+  #prevBar span{background:rgba(20,24,46,.75);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+  #prevBar button{pointer-events:auto;margin-left:auto;border:0;border-radius:999px;padding:4px 10px;background:rgba(20,24,46,.75);font-size:12px}
+  #viewSw{display:none}
+
+  /* Diálogos */
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;background:rgba(10,12,28,.65);backdrop-filter:blur(4px)}
+  .card{background:var(--panel);border-radius:20px;padding:18px;max-width:460px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .card h2{margin:0 0 10px}
+  .row{display:flex;gap:6px;align-items:center;padding:7px 7px 7px 12px;border-radius:12px;background:var(--row);margin:6px 0}
+  .row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row small{opacity:.6;display:block;font-size:11px}
+  .row.cur{outline:2px solid var(--accent)}
+  .row button{border:0;border-radius:9px;width:36px;height:36px;background:#4a5596;font-size:16px;flex:none}
+  .row button.go{background:var(--accent);color:#1d1d1d}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:30;background:#0d1024;border:1px solid var(--line);padding:9px 16px;border-radius:12px;font-weight:700;
+    opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+  #toast.show{opacity:1}
+
+  /* Móvil / pantallas estrechas: mapa o 3D arriba (conmutables) y panel debajo */
+  @media (max-width: 899px){
+    body{overflow:auto;height:auto;min-height:100%}
+    #main,#main.no3d{display:flex;flex-direction:column}
+    #gridWrap,#prevWrap{height:min(62vh,100vw + 40px);flex:none}
+    #prevWrap{border-left:0}
+    #main.show3d #gridWrap,#main:not(.show3d) #prevWrap{display:none}
+    #main.no3d.show3d #prevWrap{display:block}
+    #side{order:3;border-right:0;border-top:1px solid var(--line)}
+    .panel{overflow:visible}
+    #viewSw{display:inline-block}
+    #btn3d{display:none}
+    #top .lbl{display:none}
+  }
+</style>
+</head>
+<body>
+<header id="top">
+  <a class="logo" href="juego.html" title="Ir al juego">💣 <span class="lbl">Frikibomber</span></a>
+  <input id="lvName" maxlength="60" aria-label="Nombre del nivel" placeholder="Nombre del nivel">
+  <span id="dirty" class="hidden" title="Cambios sin guardar"></span>
+  <button class="tb icon" id="bUndo" title="Deshacer (Ctrl+Z)">↶</button>
+  <button class="tb icon" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
+  <button class="tb" id="bLevels" title="Abrir, crear, importar y exportar niveles">📂 <span class="lbl">Niveles</span></button>
+  <button class="tb" id="bSave" title="Guardar (Ctrl+S)">💾 <span class="lbl">Guardar</span></button>
+  <button class="tb" id="viewSw" title="Cambiar entre el mapa y la vista 3D">🧊 3D</button>
+  <button class="tb" id="btn3d" title="Mostrar u ocultar la vista 3D">🧊 3D</button>
+  <button class="tb main" id="bTest" title="Guardar y jugarlo">▶ Probar</button>
+</header>
+
+<main id="main">
+  <aside id="side">
+    <nav class="tabs" id="tabs">
+      <button data-p="paint" class="on"><b>🖌</b>Pintar</button>
+      <button data-p="map"><b>📐</b>Mapa</button>
+      <button data-p="rules"><b>⚙</b>Reglas</button>
+      <button data-p="look"><b>🎨</b>Aspecto</button>
+      <button data-p="assets"><b>🖼</b>Assets</button>
+    </nav>
+
+    <section class="panel" id="p-paint">
+      <h3>Terreno</h3>
+      <div class="tools" id="tTerrain"></div>
+      <h3>Personajes</h3>
+      <div class="tools" id="tChars"></div>
+      <h3>Objetos</h3>
+      <div class="tools" id="tItems"></div>
+      <h3>Herramientas</h3>
+      <div class="tools" id="tMisc"></div>
+      <p class="hint">Haz clic o arrastra para pintar. Clic derecho (o la goma) borra: primero el enemigo o el objeto y luego el terreno.
+        Los objetos y la salida puestos sobre un <b>bloque</b> quedan escondidos hasta que se rompe (en el 3D flotan encima).</p>
+    </section>
+
+    <section class="panel hidden" id="p-map">
+      <h3>Tamaño</h3>
+      <div class="f"><label for="mW">Ancho</label><input type="number" id="mW" min="5" max="41"></div>
+      <div class="f"><label for="mH">Alto</label><input type="number" id="mH" min="5" max="41"></div>
+      <div class="f"><label for="mBorder">Mantener el borde de muros</label><input type="checkbox" id="mBorder" checked></div>
+      <button class="btn" id="mResize">Aplicar tamaño</button>
+      <p class="hint">Entre 5 y 41 casillas. Con medidas impares el patrón clásico queda simétrico.</p>
+      <h3>Generar</h3>
+      <button class="btn" id="mClassic">🏛 Patrón clásico (borde + pilares)</button>
+      <div class="f"><label for="mDens">Densidad de bloques: <b id="mDensV"></b></label></div>
+      <input type="range" class="rng" id="mDens" min="10" max="90" step="5" value="55">
+      <button class="btn" id="mCrates">📦 Rellenar con bloques al azar</button>
+      <button class="btn" id="mHide">🎲 Esconder los objetos sueltos bajo bloques</button>
+      <button class="btn" id="mNoCrates">Quitar todos los bloques</button>
+      <button class="btn bad" id="mClear">Vaciar el mapa</button>
+      <p class="hint">Los bloques al azar dejan libre la zona de salida del jugador y de los enemigos.</p>
+    </section>
+
+    <section class="panel hidden" id="p-rules">
+      <h3>Objetivo</h3>
+      <div class="f"><select id="rVictory" style="width:100%"></select></div>
+      <h3>Partida</h3>
+      <div id="rFields"></div>
+      <h3>Enemigos</h3>
+      <p class="hint">Vacío = valor por defecto del tipo.</p>
+      <div id="rEnemies"></div>
+    </section>
+
+    <section class="panel hidden" id="p-look">
+      <p class="hint">Elige imágenes (o modelos <b>.glb</b> para objetos y salida) de tus assets, o súbelos con ⬆. Sin elegir nada se usa el aspecto por defecto.</p>
+      <h3>Jugador en este nivel</h3>
+      <div id="lPlayer"></div>
+      <p class="hint">Si no eliges cara se usa la de la pantalla «Personajes» del juego.</p>
+      <h3>Bloques y suelo</h3>
+      <div id="lBlocks"></div>
+      <h3>Objetos y salida</h3>
+      <div id="lItems"></div>
+    </section>
+
+    <section class="panel hidden" id="p-assets">
+      <button class="btn main" id="aUpload">⬆ Subir imágenes o modelos .glb</button>
+      <p class="hint">Se guardan en este navegador y viajan dentro del .zip al exportar un nivel que los use. Las caras creadas en el juego también aparecen aquí.</p>
+      <div class="assets" id="aList"></div>
+    </section>
+  </aside>
+
+  <section id="gridWrap">
+    <div id="gridBox"><canvas id="grid"></canvas></div>
+    <div id="status"><span id="coords"></span><div id="issues"></div></div>
+  </section>
+
+  <section id="prevWrap">
+    <iframe id="prev" title="Vista previa 3D"></iframe>
+    <div id="prevBar"><span>Vista 3D · arrastra para girar</span><button id="prevReset">⟲ Centrar</button></div>
+  </section>
+</main>
+
+<!-- Niveles -->
+<div class="overlay hidden" id="dLevels">
+  <div class="card">
+    <h2>📂 Niveles</h2>
+    <div class="two">
+      <button class="btn main" id="lvNew">＋ Nuevo</button>
+      <button class="btn" id="lvFromTest">Copiar el de prueba</button>
+    </div>
+    <div class="two">
+      <button class="btn" id="lvImport">📂 Importar .zip / .json</button>
+      <button class="btn" id="lvExport">⬇ Exportar el actual</button>
+    </div>
+    <div id="lvList"></div>
+    <button class="btn" id="lvClose">Cerrar</button>
+  </div>
+</div>
+
+<input type="file" id="fileLevel" accept=".zip,.json,application/zip,application/json" hidden>
+<input type="file" id="fileAsset" accept="image/png,image/jpeg,image/webp,image/gif,.glb,model/gltf-binary" multiple hidden>
+<div id="toast"></div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const uid = (p = 'id') => p + '_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/* =====================================================================
+   1. CAPA DE DATOS (copia de juego.html: mantener ambas iguales)
+   ===================================================================== */
+
+/* ---------- Formato de nivel ----------
+  {
+    version: 1, id, name,
+    tiles: ["###...", ...]        // '#' muro fijo · 'B' bloque destructible · '.' suelo
+    player: {x, y},               // casilla de inicio
+    enemies: [{type, x, y}],      // tipos: 'wander' | 'chaser' | 'bomber'   (fase 4)
+    items:   [{type, x, y}],      // si cae sobre 'B' queda oculto           (fase 3)
+    exit:    {x, y} | null,       //                                          (fase 3)
+    rules:   {timeLimit, lives, bombTimer, flameTime, startBombs, startRange, startSpeed, victory},
+    skins: {                      // referencias a assets: cadenas "asset_xxx"
+      player:  {face, color},
+      enemies: {wander:{face,color,speed,hp}, ...},
+      items:   {bomb:asset, ...},
+      blocks:  {wall, crate, floor}
+    }
+  }
+*/
+const LEVEL_VERSION = 1;
+const DEFAULT_RULES = {
+  timeLimit: 180, lives: 3, bombTimer: 2.5, flameTime: 0.6,
+  startBombs: 1, startRange: 2, startSpeed: 3.4, victory: 'enemies-key-exit',
+  maxBombs: 8, maxRange: 10, maxSpeed: 6.5, shieldTime: 10, itemsBurn: true,
+};
+
+/* Catálogo de items. 'burns': la llama lo destruye si está al descubierto */
+const ITEM_TYPES = {
+  coin:   { name: 'Moneda',            icon: '🪙', color: '#ffd166', points: 100, burns: false },
+  gem:    { name: 'Gema',              icon: '💎', color: '#4cc9f0', points: 500, burns: false },
+  bomb:   { name: '+1 bomba',          icon: '💣', color: '#3a86ff', points: 50,  burns: true },
+  fire:   { name: '+1 alcance',        icon: '🔥', color: '#ff6b35', points: 50,  burns: true },
+  speed:  { name: 'Velocidad',         icon: '👟', color: '#06d6a0', points: 50,  burns: true },
+  kick:   { name: 'Patada',            icon: '🦶', color: '#9b5de5', points: 50,  burns: true },
+  pass:   { name: 'Atravesar bloques', icon: '👻', color: '#8d99ae', points: 50,  burns: true },
+  shield: { name: 'Escudo',            icon: '🛡️', color: '#00b4d8', points: 50,  burns: true },
+  life:   { name: 'Vida extra',        icon: '❤️', color: '#ef476f', points: 100, burns: false },
+  key:    { name: 'Llave',             icon: '🔑', color: '#ffbe0b', points: 200, burns: false },
+};
+/* Catálogo de enemigos. Cada nivel puede sobrescribir por tipo: skins.enemies[tipo] = {face, color, speed, hp, points} */
+const ENEMY_TYPES = {
+  wander: { name: 'Vagabundo',   desc: 'Deambula al azar',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
+  chaser: { name: 'Perseguidor', desc: 'Te persigue y esquiva las bombas',   color: '#9d4edd', speed: 2.3, hp: 1, points: 200 },
+  bomber: { name: 'Bombardero',  desc: 'Pone bombas cuando te tiene a tiro', color: '#2a9d8f', speed: 2.1, hp: 2, points: 300 },
+};
+const PLAYER_COLOR = '#ffb703';
+
+/* Perfil de personajes (caras/colores elegidos en la pantalla Personajes), en IndexedDB → meta 'characters'
+   { player: {face, color}, enemies: { wander: {face, color}, ... } } */
+async function loadProfile() {
+  const p = await Store.getMeta('characters').catch(() => null);
+  return { player: p?.player || {}, enemies: p?.enemies || {} };
+}
+const saveProfile = p => Store.setMeta('characters', p);
+
+const enemyConfig = (L, type) => {
+  const set = Object.entries(L.skins.enemies[type] || {}).filter(([, v]) => v !== undefined && v !== null && v !== '');
+  const c = { ...ENEMY_TYPES[type], ...Object.fromEntries(set) };
+  c.speed = Math.min(8, Math.max(0.5, +c.speed || ENEMY_TYPES[type].speed));
+  c.hp = Math.min(10, Math.max(1, Math.round(+c.hp || 1)));
+  c.points = Math.max(0, Math.round(+c.points || 0));
+  return c;
+};
+
+const VICTORY_MODES = {
+  'exit': 'Llegar a la salida',
+  'key-exit': 'Coger la llave y llegar a la salida',
+  'enemies-exit': 'Eliminar a los enemigos y llegar a la salida',
+  'enemies-key-exit': 'Eliminar a los enemigos → aparece la llave → salida',
+  'enemies': 'Eliminar a todos los enemigos',
+};
+
+function normalizeLevel(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('Nivel no válido');
+  const L = structuredClone(raw);
+  if (!Array.isArray(L.tiles) || !L.tiles.length) throw new Error('El nivel no tiene casillas');
+  L.version ??= LEVEL_VERSION;
+  L.id ??= uid('level');
+  L.name ??= 'Sin nombre';
+  L.width = Math.max(...L.tiles.map(r => String(r).length));
+  L.height = L.tiles.length;
+  L.tiles = L.tiles.map(r => [...String(r).padEnd(L.width, '#')].map(c => '#B.'.includes(c) ? c : '.').join(''));
+  L.rules = { ...DEFAULT_RULES, ...(L.rules || {}) };
+  L.player = { x: 1, y: 1, ...(L.player || {}) };
+  if (!VICTORY_MODES[L.rules.victory]) L.rules.victory = DEFAULT_RULES.victory;
+  const inside = p => p && Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.y >= 0
+                      && p.x < L.width && p.y < L.height && L.tiles[p.y][p.x] !== '#';
+  L.enemies = Array.isArray(L.enemies)
+    ? L.enemies.filter(e => inside(e) && ENEMY_TYPES[e.type]).map(e => ({ type: e.type, x: e.x, y: e.y })) : [];
+  const items = new Map(); // como mucho un item por casilla
+  for (const it of Array.isArray(L.items) ? L.items : [])
+    if (inside(it) && ITEM_TYPES[it.type]) items.set(it.x + ',' + it.y, { type: it.type, x: it.x, y: it.y });
+  L.items = [...items.values()];
+  L.exit = inside(L.exit) ? { x: L.exit.x, y: L.exit.y } : null;
+  const s = L.skins || {};
+  L.skins = { player: s.player || {}, enemies: s.enemies || {}, items: s.items || {}, blocks: s.blocks || {} };
+  return L;
+}
+
+/* ---------- IndexedDB ---------- */
+const Store = (() => {
+  const DB_NAME = 'frikibomber', DB_VER = 1;
+  let dbp = null;
+  const open = () => dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('levels')) d.createObjectStore('levels', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('assets')) d.createObjectStore('assets', { keyPath: 'id' }); // {id,name,kind:'image'|'glb',mime,blob,created}
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const tx = async (store, mode, fn) => {
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode);
+      const req = fn(t.objectStore(store));
+      t.oncomplete = () => res(req?.result);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error);
+    });
+  };
+  return {
+    listLevels: () => tx('levels', 'readonly', s => s.getAll()),
+    getLevel: id => tx('levels', 'readonly', s => s.get(id)),
+    putLevel: L => tx('levels', 'readwrite', s => s.put({ ...L, updated: Date.now() })),
+    deleteLevel: id => tx('levels', 'readwrite', s => s.delete(id)),
+    listAssets: () => tx('assets', 'readonly', s => s.getAll()),
+    getAsset: id => tx('assets', 'readonly', s => s.get(id)),
+    putAsset: a => tx('assets', 'readwrite', s => s.put(a)),
+    deleteAsset: id => tx('assets', 'readwrite', s => s.delete(id)),
+    getMeta: k => tx('meta', 'readonly', s => s.get(k)),
+    setMeta: (k, v) => tx('meta', 'readwrite', s => s.put(v, k)),
+  };
+})();
+
+/* ---------- Exportar / importar .zip ---------- */
+const loadJSZip = async () => (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;
+
+function collectAssetIds(obj, out = new Set()) {
+  if (typeof obj === 'string') { if (obj.startsWith('asset_')) out.add(obj); }
+  else if (obj && typeof obj === 'object') for (const v of Object.values(obj)) collectAssetIds(v, out);
+  return out;
+}
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'model/gltf-binary': 'glb' };
+const slug = s => (s || 'nivel').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'nivel';
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function exportLevelZip(L) {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  const manifest = [];
+  for (const id of collectAssetIds(L.skins)) {
+    const a = await Store.getAsset(id);
+    if (!a) continue;
+    const path = `assets/${id}.${EXT[a.mime] || (a.kind === 'glb' ? 'glb' : 'bin')}`;
+    zip.file(path, a.blob);
+    manifest.push({ id, name: a.name, kind: a.kind, mime: a.mime, path });
+  }
+  const { updated, ...clean } = L;
+  zip.file('level.json', JSON.stringify(clean, null, 2));
+  zip.file('assets.json', JSON.stringify(manifest, null, 2));
+  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(L.name) + '.frikibomber.zip');
+}
+
+async function importLevelFile(file) {
+  let L;
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+    L = normalizeLevel(JSON.parse(await file.text()));
+  } else {
+    const JSZip = await loadJSZip();
+    const zip = await JSZip.loadAsync(file);
+    const lj = zip.file('level.json');
+    if (!lj) throw new Error('El .zip no contiene level.json');
+    L = normalizeLevel(JSON.parse(await lj.async('string')));
+    const mf = zip.file('assets.json');
+    const manifest = mf ? JSON.parse(await mf.async('string')) : [];
+    for (const m of manifest) {
+      const f = zip.file(m.path);
+      if (!f || !String(m.id).startsWith('asset_')) continue;
+      const blob = new Blob([await f.async('arraybuffer')], { type: m.mime || '' });
+      await Store.putAsset({ id: m.id, name: m.name || m.id, kind: m.kind || 'image', mime: m.mime || '', blob, created: Date.now() });
+    }
+  }
+  await Store.putLevel(L);
+  return L;
+}
+
+/* ---------- Nivel de prueba integrado ---------- */
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function makeTestLevel() {
+  const W = 15, H = 13, rng = mulberry32(1234);
+  const enemies = [{ type: 'wander', x: 13, y: 1 }, { type: 'chaser', x: 1, y: 11 }, { type: 'bomber', x: 13, y: 11 }, { type: 'wander', x: 7, y: 5 }];
+  const clear = new Set();
+  const keep = (x, y) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => clear.add((x + dx) + ',' + (y + dy)));
+  keep(1, 1); keep(2, 1); keep(1, 2);
+  enemies.forEach(e => keep(e.x, e.y));
+  const tiles = [];
+  for (let y = 0; y < H; y++) {
+    let r = '';
+    for (let x = 0; x < W; x++) {
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || (x % 2 === 0 && y % 2 === 0)) r += '#';
+      else if (!clear.has(x + ',' + y) && rng() < 0.6) r += 'B';
+      else r += '.';
+    }
+    tiles.push(r);
+  }
+  // Salida, llave y power-ups escondidos bajo bloques (posiciones fijas gracias a la semilla)
+  const crates = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y][x] === 'B' && x + y > 4) crates.push({ x, y });
+  for (let i = crates.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [crates[i], crates[j]] = [crates[j], crates[i]]; }
+  const exit = crates.find(c => c.x + c.y >= 16);
+  const pool = crates.filter(c => c !== exit);
+  const hidden = ['key', 'bomb', 'bomb', 'bomb', 'fire', 'fire', 'fire', 'speed', 'speed', 'kick', 'pass', 'shield',
+                  'life', 'gem', 'gem', 'coin', 'coin', 'coin', 'coin', 'coin', 'coin'];
+  const items = hidden.map((type, i) => ({ type, ...pool[i] }));
+  items.push({ type: 'coin', x: 3, y: 1 }, { type: 'coin', x: 1, y: 3 }); // a la vista, junto al inicio
+  return normalizeLevel({
+    id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
+    items, exit, rules: {}, skins: {}
+  });
+}
+
+
+/* =====================================================================
+   2. ESTADO DEL EDITOR
+   ===================================================================== */
+let L = null;                 // nivel en edición (normalizado)
+let dirty = false;
+let undoStack = [], redoStack = [];
+let tool = 'B';
+let assets = [];              // lista de assets (sin cambiar durante la sesión salvo subida/borrado)
+const thumbs = new Map();     // id → objectURL de la miniatura
+
+const TERRAIN = { '.': { name: 'Suelo', sw: '#8fd685' }, '#': { name: 'Muro', sw: '#6c7ae0' }, 'B': { name: 'Bloque', sw: '#f4a259' } };
+const ENEMY_ICON = { wander: '🌀', chaser: '😈', bomber: '🧨' };
+const RULE_FIELDS = [
+  ['timeLimit', 'Tiempo límite (s)', 20, 999, 10],
+  ['lives', 'Vidas', 1, 9, 1],
+  ['startBombs', 'Bombas al empezar', 1, 12, 1],
+  ['startRange', 'Alcance al empezar', 1, 15, 1],
+  ['startSpeed', 'Velocidad al empezar', 1.5, 8, 0.1],
+  ['maxBombs', 'Máximo de bombas', 1, 12, 1],
+  ['maxRange', 'Alcance máximo', 1, 15, 1],
+  ['maxSpeed', 'Velocidad máxima', 2, 8, 0.1],
+  ['bombTimer', 'Mecha de la bomba (s)', 1, 6, 0.1],
+  ['flameTime', 'Duración de la llama (s)', 0.2, 2, 0.1],
+  ['shieldTime', 'Duración del escudo (s)', 1, 60, 1],
+];
+
+const cell = (x, y) => L.tiles[y][x];
+function setTile(x, y, c) { const r = L.tiles[y]; L.tiles[y] = r.slice(0, x) + c + r.slice(x + 1); }
+const enemyAt = (x, y) => L.enemies.findIndex(e => e.x === x && e.y === y);
+const itemAt = (x, y) => L.items.findIndex(i => i.x === x && i.y === y);
+const isPlayer = (x, y) => L.player.x === x && L.player.y === y;
+const isExit = (x, y) => L.exit && L.exit.x === x && L.exit.y === y;
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- Cambios, deshacer y guardado ---------- */
+const snapshot = () => JSON.stringify(L);
+function commit(before) {           // registra un cambio (before = snapshot previo)
+  if (before === snapshot()) return false;
+  undoStack.push(before); if (undoStack.length > 150) undoStack.shift();
+  redoStack = [];
+  changed();
+  return true;
+}
+function changed() {
+  dirty = true;
+  $('#dirty').classList.remove('hidden');
+  refreshAll();
+}
+function restore(json) {
+  L = normalizeLevel(JSON.parse(json));
+  dirty = true; $('#dirty').classList.remove('hidden');
+  refreshAll(true);
+}
+function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
+// Para cambios de formulario: agrupa los cambios seguidos del mismo campo en un solo paso de deshacer
+let editKey = null, editBefore = null, editTimer;
+function edit(key, fn) {
+  if (editKey !== key) { editKey = key; editBefore = snapshot(); }
+  const before = editBefore;
+  fn();
+  if (before !== snapshot()) {
+    if (undoStack[undoStack.length - 1] !== before) { undoStack.push(before); redoStack = []; }
+    changed();
+  }
+  clearTimeout(editTimer); editTimer = setTimeout(() => { editKey = null; }, 1200);
+}
+
+function cleanLevel() { const { width, height, updated, ...c } = L; return c; }
+async function save() {
+  try {
+    await Store.putLevel(normalizeLevel(cleanLevel()));
+    await Store.setMeta('editorLast', L.id).catch(() => {});
+    history.replaceState(null, '', 'editor.html?level=' + encodeURIComponent(L.id));
+    dirty = false; $('#dirty').classList.add('hidden');
+    toast('Nivel guardado 💾');
+    return true;
+  } catch (e) { toast('No se pudo guardar: ' + e.message); return false; }
+}
+async function loadIntoEditor(raw, { fresh = false } = {}) {
+  L = normalizeLevel(raw);
+  undoStack = []; redoStack = [];
+  dirty = fresh; $('#dirty').classList.toggle('hidden', !fresh);
+  history.replaceState(null, '', fresh ? 'editor.html' : 'editor.html?level=' + encodeURIComponent(L.id));
+  if (!fresh) Store.setMeta('editorLast', L.id).catch(() => {});
+  refreshAll(true);
+}
+const confirmDiscard = () => !dirty || confirm('Hay cambios sin guardar en este nivel. ¿Descartarlos?');
+
+/* ---------- Generadores de mapa ---------- */
+function blankTiles(W, H, border = true) {
+  return Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) =>
+    border && (x === 0 || y === 0 || x === W - 1 || y === H - 1) ? '#' : '.').join(''));
+}
+function newLevel(W = 15, H = 13) {
+  const N = { id: uid('level'), name: 'Nivel nuevo', tiles: blankTiles(W, H), player: { x: 1, y: 1 },
+              enemies: [], items: [], exit: null, rules: {}, skins: {} };
+  L = normalizeLevel(N);
+  classicPattern(); randomCrates(0.5, mulberry32(Date.now() & 0xffff));
+  L.enemies = [{ type: 'wander', x: W - 2, y: H - 2 }];
+  if (cell(W - 2, H - 2) !== '.') setTile(W - 2, H - 2, '.');
+  // La salida y la llave (necesarias para el objetivo por defecto), escondidas bajo bloques
+  L.items = [{ type: 'key', x: 1, y: 1 }]; L.exit = { x: 1, y: 1 };
+  if (!hideLooseItems()) { L.items[0] = { type: 'key', x: 3, y: 1 }; L.exit = { x: W - 2, y: 1 }; }
+  return L;
+}
+function classicPattern() {
+  const { width: W, height: H } = L;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const wall = x === 0 || y === 0 || x === W - 1 || y === H - 1 || (x % 2 === 0 && y % 2 === 0);
+    if (wall) setTile(x, y, '#'); else if (cell(x, y) === '#') setTile(x, y, '.');
+  }
+  dropInvalid();
+}
+// Zona protegida: casillas del jugador y enemigos y sus vecinas (para poder poner la primera bomba)
+function protectedCells() {
+  const s = new Set();
+  const keep = (x, y) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2], [-2, 0], [0, -2]]
+    .forEach(([dx, dy]) => s.add((x + dx) + ',' + (y + dy)));
+  keep(L.player.x, L.player.y);
+  L.enemies.forEach(e => s.add(e.x + ',' + e.y));
+  return s;
+}
+function randomCrates(density, rng = Math.random) {
+  const prot = protectedCells();
+  for (let y = 0; y < L.height; y++) for (let x = 0; x < L.width; x++)
+    if (cell(x, y) === '.' && !prot.has(x + ',' + y) && rng() < density) setTile(x, y, 'B');
+}
+function hideLooseItems() {
+  const crates = [];
+  const used = new Set([...L.items.map(i => i.x + ',' + i.y), ...(L.exit ? [L.exit.x + ',' + L.exit.y] : [])]);
+  for (let y = 0; y < L.height; y++) for (let x = 0; x < L.width; x++)
+    if (cell(x, y) === 'B' && !used.has(x + ',' + y)) crates.push({ x, y });
+  let moved = 0;
+  const loose = [...L.items.filter(i => cell(i.x, i.y) === '.'), ...(L.exit && cell(L.exit.x, L.exit.y) === '.' ? [L.exit] : [])];
+  for (const o of loose) {
+    if (!crates.length) break;
+    const c = crates.splice(Math.floor(Math.random() * crates.length), 1)[0];
+    o.x = c.x; o.y = c.y; moved++;
+  }
+  return moved;
+}
+// Quita lo que haya quedado en sitios imposibles (fuera del mapa, en un muro, enemigos dentro de bloques)
+function dropInvalid() {
+  const inside = p => p.x >= 0 && p.y >= 0 && p.x < L.width && p.y < L.height;
+  L.enemies = L.enemies.filter(e => inside(e) && cell(e.x, e.y) === '.' && !isPlayer(e.x, e.y));
+  L.items = L.items.filter(i => inside(i) && cell(i.x, i.y) !== '#');
+  if (L.exit && (!inside(L.exit) || cell(L.exit.x, L.exit.y) === '#')) L.exit = null;
+  if (!inside(L.player)) L.player = { x: Math.min(1, L.width - 1), y: Math.min(1, L.height - 1) };
+  if (cell(L.player.x, L.player.y) !== '.') setTile(L.player.x, L.player.y, '.');
+}
+function resizeLevel(W, H, border) {
+  const old = L.tiles;
+  L.tiles = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => {
+    if (border && (x === 0 || y === 0 || x === W - 1 || y === H - 1)) return '#';
+    const c = old[y]?.[x];
+    // lo que antes era borde queda ahora por dentro: se convierte en suelo
+    if (border && c === '#' && (x === old[0].length - 1 || y === old.length - 1)) return '.';
+    return c ?? '.';
+  }).join(''));
+  L.width = W; L.height = H;
+  dropInvalid();
+}
+
+/* ---------- Pintar ---------- */
+// Aplica la herramienta en una casilla; devuelve un aviso si no se puede
+function applyTool(x, y, t) {
+  if (t === 'erase') {
+    let i = enemyAt(x, y); if (i >= 0) { L.enemies.splice(i, 1); return; }
+    i = itemAt(x, y); if (i >= 0) { L.items.splice(i, 1); return; }
+    if (isExit(x, y)) { L.exit = null; return; }
+    if (cell(x, y) !== '.') setTile(x, y, '.');
+    return;
+  }
+  if (TERRAIN[t]) {
+    if (t !== '.' && isPlayer(x, y)) return 'No puedes tapar al jugador';
+    if (t === '#') {
+      L.items = L.items.filter(i => i.x !== x || i.y !== y);
+      if (isExit(x, y)) L.exit = null;
+    }
+    if (t !== '.') L.enemies = L.enemies.filter(e => e.x !== x || e.y !== y);
+    setTile(x, y, t);
+    return;
+  }
+  if (t === 'player') {
+    L.enemies = L.enemies.filter(e => e.x !== x || e.y !== y);
+    setTile(x, y, '.');
+    L.player = { x, y };
+    return;
+  }
+  if (ENEMY_TYPES[t]) {
+    if (isPlayer(x, y)) return 'Ahí está el jugador';
+    setTile(x, y, '.');
+    const i = enemyAt(x, y);
+    if (i >= 0) L.enemies[i].type = t; else L.enemies.push({ type: t, x, y });
+    return;
+  }
+  if (t === 'exit') {
+    if (cell(x, y) === '#') setTile(x, y, '.');
+    L.items = L.items.filter(i => i.x !== x || i.y !== y);
+    L.exit = { x, y };
+    return;
+  }
+  if (ITEM_TYPES[t]) {
+    if (cell(x, y) === '#') setTile(x, y, '.');
+    if (isExit(x, y)) L.exit = null;
+    const i = itemAt(x, y);
+    if (i >= 0) L.items[i].type = t; else L.items.push({ type: t, x, y });
+  }
+}
+
+/* =====================================================================
+   3. MAPA 2D (canvas)
+   ===================================================================== */
+const cv = $('#grid'), ctx = cv.getContext('2d');
+const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+let CS = 32, OX = 0, OY = 0, hover = null;
+
+function layoutGrid() {
+  const box = $('#gridBox').getBoundingClientRect();
+  if (!L || !box.width) return;
+  CS = Math.max(6, Math.floor(Math.min((box.width - 16) / L.width, (box.height - 16) / L.height)));
+  const w = CS * L.width, h = CS * L.height, dpr = Math.min(devicePixelRatio || 1, 2);
+  OX = Math.floor((box.width - w) / 2); OY = Math.floor((box.height - h) / 2);
+  Object.assign(cv.style, { left: OX + 'px', top: OY + 'px', width: w + 'px', height: h + 'px' });
+  cv.width = w * dpr; cv.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawGrid();
+}
+new ResizeObserver(layoutGrid).observe($('#gridBox'));
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function emoji(ch, cx, cy, size) {
+  ctx.font = `${size}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(ch, cx, cy + size * 0.06);
+}
+function token(cx, cy, r, color, ch) {
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = color; ctx.fill();
+  ctx.lineWidth = Math.max(1, r * 0.16); ctx.strokeStyle = '#fff'; ctx.stroke();
+  if (CS >= 14) emoji(ch, cx, cy, r * 1.25);
+}
+const enemyColor = t => L.skins.enemies[t]?.color || ENEMY_TYPES[t].color;
+
+function drawGrid() {
+  if (!L) return;
+  const s = CS;
+  ctx.clearRect(0, 0, L.width * s, L.height * s);
+  for (let y = 0; y < L.height; y++) for (let x = 0; x < L.width; x++) {
+    const c = cell(x, y), X = x * s, Y = y * s;
+    ctx.fillStyle = (x + y) % 2 ? '#7cc576' : '#8fd685';
+    ctx.fillRect(X, Y, s, s);
+    if (c === '#') {
+      ctx.fillStyle = '#4d58b8'; rr(X + 0.5, Y + 0.5, s - 1, s - 1, s * 0.16); ctx.fill();
+      ctx.fillStyle = '#6c7ae0'; rr(X + 1.5, Y + 1.5, s - 3, s - s * 0.2, s * 0.14); ctx.fill();
+    } else if (c === 'B') {
+      const p = s * 0.08;
+      ctx.fillStyle = '#f4a259'; rr(X + p, Y + p, s - 2 * p, s - 2 * p, s * 0.12); ctx.fill();
+      ctx.strokeStyle = '#b85c25'; ctx.lineWidth = Math.max(1, s * 0.07);
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X + p * 2.2, Y + p * 2.2); ctx.lineTo(X + s - p * 2.2, Y + s - p * 2.2); ctx.stroke();
+    }
+  }
+  // Salida y objetos (más pequeños y en una esquina si están escondidos bajo un bloque)
+  const under = (x, y) => cell(x, y) === 'B';
+  const drawThing = (x, y, draw) => {
+    const hid = under(x, y);
+    const cx = x * s + (hid ? s * 0.7 : s / 2), cy = y * s + (hid ? s * 0.7 : s / 2), r = hid ? s * 0.26 : s * 0.4;
+    ctx.globalAlpha = hid ? 0.95 : 1;
+    draw(cx, cy, r, hid);
+    ctx.globalAlpha = 1;
+  };
+  if (L.exit) drawThing(L.exit.x, L.exit.y, (cx, cy, r) => {
+    ctx.fillStyle = '#ffd166'; rr(cx - r, cy - r, 2 * r, 2 * r, r * 0.3); ctx.fill();
+    ctx.fillStyle = '#5a1e2e'; rr(cx - r * 0.72, cy - r * 0.72, 1.44 * r, 1.44 * r, r * 0.2); ctx.fill();
+    if (CS >= 12) emoji('🚪', cx, cy, r * 1.3);
+  });
+  for (const it of L.items) drawThing(it.x, it.y, (cx, cy, r) => token(cx, cy, r * 0.9, '#fff', ITEM_TYPES[it.type].icon));
+  // Personajes
+  for (const e of L.enemies) token(e.x * s + s / 2, e.y * s + s / 2, s * 0.4, enemyColor(e.type), ENEMY_ICON[e.type]);
+  token(L.player.x * s + s / 2, L.player.y * s + s / 2, s * 0.42, L.skins.player?.color || PLAYER_COLOR, '🙂');
+  // Rejilla fina y casilla bajo el puntero
+  if (s >= 10) {
+    ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = 1; x < L.width; x++) { ctx.moveTo(x * s + .5, 0); ctx.lineTo(x * s + .5, L.height * s); }
+    for (let y = 1; y < L.height; y++) { ctx.moveTo(0, y * s + .5); ctx.lineTo(L.width * s, y * s + .5); }
+    ctx.stroke();
+  }
+  if (hover) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    rr(hover.x * s + 1, hover.y * s + 1, s - 2, s - 2, s * 0.15); ctx.stroke();
+  }
+}
+
+/* Entrada: arrastrar para pintar (una vez por casilla y trazo); clic derecho = goma */
+let stroke = null;
+function cellFromEvent(e) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / CS), y = Math.floor((e.clientY - r.top) / CS);
+  return x >= 0 && y >= 0 && x < L.width && y < L.height ? { x, y } : null;
+}
+function paintAt(c) {
+  if (!c || stroke.done.has(c.x + ',' + c.y)) return;
+  stroke.done.add(c.x + ',' + c.y);
+  const msg = applyTool(c.x, c.y, stroke.tool);
+  if (msg) toast(msg);
+  drawGrid();
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  stroke = { tool: e.button === 2 || e.buttons === 32 ? 'erase' : tool, before: snapshot(), done: new Set(), id: e.pointerId };
+  stroke.last = cellFromEvent(e);
+  paintAt(stroke.last);
+});
+cv.addEventListener('pointermove', e => {
+  let c = cellFromEvent(e);
+  if (stroke && e.pointerId === stroke.id) {
+    // jugador y salida se arrastran (sin abrir paso por los muros ni bloques que crucen)
+    if (stroke.tool === 'player' || stroke.tool === 'exit') {
+      stroke.done.clear();
+      if (c && (cell(c.x, c.y) === '#' || (stroke.tool === 'player' && cell(c.x, c.y) === 'B'))) c = null;
+      paintAt(c);
+    } else if (c) {
+      // Rellena las casillas intermedias si el puntero se ha movido rápido
+      const a = stroke.last || c, n = Math.max(Math.abs(c.x - a.x), Math.abs(c.y - a.y));
+      for (let i = 1; i <= n; i++) paintAt({ x: Math.round(a.x + (c.x - a.x) * i / n), y: Math.round(a.y + (c.y - a.y) * i / n) });
+      paintAt(c);
+    }
+    if (c) stroke.last = c;
+  }
+  c = cellFromEvent(e);
+  if (c?.x !== hover?.x || c?.y !== hover?.y) {
+    hover = c; drawGrid();
+    $('#coords').textContent = c ? `${c.x}, ${c.y}` : '';
+  }
+});
+const endStroke = () => { if (stroke) { commit(stroke.before); stroke = null; } };
+cv.addEventListener('pointerup', endStroke);
+cv.addEventListener('pointercancel', endStroke);
+cv.addEventListener('pointerleave', e => { if (!stroke) { hover = null; drawGrid(); $('#coords').textContent = ''; } });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- Paleta ---------- */
+function toolBtn(id, label, icon, parent, swatch) {
+  const b = document.createElement('button');
+  b.className = 'tool'; b.dataset.t = id; b.title = label;
+  const i = document.createElement('i');
+  if (swatch) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = swatch; i.appendChild(sw); }
+  else i.textContent = icon;
+  b.append(i, label);
+  b.onclick = () => selectTool(id);
+  $(parent).appendChild(b);
+}
+function selectTool(id) {
+  tool = id;
+  document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.t === id));
+}
+for (const [k, v] of Object.entries(TERRAIN)) toolBtn(k, v.name, '', '#tTerrain', v.sw);
+toolBtn('player', 'Jugador', '🙂', '#tChars');
+for (const [k, v] of Object.entries(ENEMY_TYPES)) toolBtn(k, v.name, ENEMY_ICON[k], '#tChars');
+for (const [k, v] of Object.entries(ITEM_TYPES)) toolBtn(k, v.name, v.icon, '#tItems');
+toolBtn('exit', 'Salida', '🚪', '#tItems');
+toolBtn('erase', 'Goma', '🧽', '#tMisc');
+selectTool('B');
+
+/* =====================================================================
+   4. VALIDACIÓN
+   ===================================================================== */
+function validate() {
+  const out = [];
+  const bad = t => out.push(['bad', '⛔ ' + t]), warn = t => out.push(['warn', '⚠️ ' + t]);
+  const mode = L.rules.victory;
+  const needKey = mode.includes('key'), needExit = mode.endsWith('exit'), needEnemies = mode.startsWith('enemies');
+  const keys = L.items.filter(i => i.type === 'key');
+  if (needKey && !keys.length) bad('El objetivo pide una llave y no hay ninguna');
+  if (keys.length > 1) warn(`Hay ${keys.length} llaves (con una basta)`);
+  if (needExit && !L.exit) warn('No hay salida: se gana en cuanto se cumple el resto del objetivo');
+  if (!needExit && L.exit) warn('Hay salida, pero el objetivo no la usa');
+  if (needEnemies && !L.enemies.length) warn('No hay enemigos: el objetivo se queda en la parte de llave/salida');
+  if (mode === 'enemies' && !L.enemies.length) bad('El objetivo es eliminar enemigos y no hay ninguno');
+  // Alcanzable desde el jugador (los bloques se pueden romper; los muros no)
+  const seen = new Set([L.player.x + ',' + L.player.y]), q = [[L.player.x, L.player.y]];
+  while (q.length) {
+    const [x, y] = q.pop();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+      if (nx < 0 || ny < 0 || nx >= L.width || ny >= L.height || seen.has(k) || cell(nx, ny) === '#') continue;
+      seen.add(k); q.push([nx, ny]);
+    }
+  }
+  const reach = p => seen.has(p.x + ',' + p.y);
+  if (L.exit && !reach(L.exit)) bad('La salida no se puede alcanzar');
+  if (keys.some(k => !reach(k))) bad('La llave no se puede alcanzar');
+  const lost = L.enemies.filter(e => !reach(e)).length;
+  if (lost && needEnemies) bad(`${lost} enemigo(s) encerrados: no se podrá ganar`);
+  else if (lost) warn(`${lost} enemigo(s) encerrados lejos del jugador`);
+  const n = (x, y) => x >= 0 && y >= 0 && x < L.width && y < L.height && cell(x, y) === '.';
+  const { x: px, y: py } = L.player;
+  if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => n(px + dx, py + dy)))
+    warn('El jugador empieza sin hueco libre: su primera bomba le alcanzará');
+  const near = L.enemies.filter(e => Math.abs(e.x - px) + Math.abs(e.y - py) <= 2).length;
+  if (near) warn(`${near} enemigo(s) muy cerca del inicio`);
+  if (!out.length) out.push(['ok', '✅ Todo listo para jugar']);
+  const box = $('#issues'); box.innerHTML = '';
+  for (const [cls, txt] of out) { const s = document.createElement('span'); s.className = cls; s.textContent = txt; box.appendChild(s); }
+  const sum = `${L.enemies.length} enemigos · ${L.items.length} objetos`;
+  const s = document.createElement('span'); s.style.opacity = .55; s.textContent = sum; box.appendChild(s);
+}
+
+/* =====================================================================
+   5. PANELES: mapa, reglas, aspecto y assets
+   ===================================================================== */
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(o => o.classList.toggle('on', o === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== 'p-' + b.dataset.p));
+});
+
+/* Mapa */
+const mDens = $('#mDens');
+const showDens = () => $('#mDensV').textContent = mDens.value + '%';
+mDens.oninput = showDens; showDens();
+const mapOp = fn => { const before = snapshot(); fn(); commit(before); };
+$('#mResize').onclick = () => {
+  const cl = v => Math.min(41, Math.max(5, Math.round(+v || 0)));
+  const W = cl($('#mW').value), H = cl($('#mH').value);
+  if (W === L.width && H === L.height) return toast('El mapa ya tiene ese tamaño');
+  mapOp(() => resizeLevel(W, H, $('#mBorder').checked));
+};
+$('#mClassic').onclick = () => mapOp(classicPattern);
+$('#mCrates').onclick = () => mapOp(() => randomCrates(mDens.value / 100));
+$('#mNoCrates').onclick = () => mapOp(() => { L.tiles = L.tiles.map(r => r.replaceAll('B', '.')); });
+$('#mHide').onclick = () => {
+  let n = 0;
+  mapOp(() => { n = hideLooseItems(); });
+  toast(n ? `${n} objeto(s) escondidos bajo bloques` : 'No hay objetos sueltos o no quedan bloques libres');
+};
+$('#mClear').onclick = () => {
+  if (!confirm('¿Vaciar el mapa? Se quitan bloques, muros interiores, enemigos, objetos y la salida (puedes deshacerlo).')) return;
+  mapOp(() => { L.tiles = blankTiles(L.width, L.height); L.enemies = []; L.items = []; L.exit = null; dropInvalid(); });
+};
+
+/* Reglas */
+const sel = $('#rVictory');
+for (const [k, v] of Object.entries(VICTORY_MODES)) sel.add(new Option(v, k));
+sel.onchange = () => edit('victory', () => { L.rules.victory = sel.value; });
+function numField(parent, label, value, { min, max, step, placeholder }, onset) {
+  const f = document.createElement('div'); f.className = 'f';
+  const lb = document.createElement('label'); lb.textContent = label;
+  const inp = document.createElement('input');
+  Object.assign(inp, { type: 'number', min, max, step, value: value ?? '', placeholder: placeholder ?? '' });
+  inp.onchange = () => {
+    let v = inp.value === '' ? null : Math.min(max, Math.max(min, +inp.value));
+    if (v !== null && step >= 1) v = Math.round(v);
+    if (v !== null) inp.value = v;
+    onset(v);
+  };
+  lb.onclick = () => inp.focus();
+  f.append(lb, inp); parent.appendChild(f);
+  return inp;
+}
+function colorField(parent, label, value, def, onset) {
+  const f = document.createElement('div'); f.className = 'f';
+  const lb = document.createElement('label'); lb.textContent = label;
+  const inp = document.createElement('input'); inp.type = 'color'; inp.value = value || def;
+  const rs = document.createElement('button'); rs.className = 'mini'; rs.textContent = '↺'; rs.title = 'Color por defecto';
+  rs.style.visibility = value ? 'visible' : 'hidden';
+  inp.oninput = () => { rs.style.visibility = 'visible'; onset(inp.value); };
+  rs.onclick = () => { inp.value = def; rs.style.visibility = 'hidden'; onset(undefined); };
+  f.append(lb, inp, rs); parent.appendChild(f);
+}
+function buildRules() {
+  sel.value = L.rules.victory;
+  const box = $('#rFields'); box.innerHTML = '';
+  for (const [k, label, min, max, step] of RULE_FIELDS)
+    numField(box, label, L.rules[k], { min, max, step }, v => edit('rule-' + k, () => { L.rules[k] = v ?? DEFAULT_RULES[k]; }));
+  const f = document.createElement('div'); f.className = 'f';
+  const lb = document.createElement('label'); lb.textContent = 'Las llamas destruyen los power-ups al descubierto'; lb.htmlFor = 'rBurn';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'rBurn'; cb.checked = !!L.rules.itemsBurn;
+  cb.onchange = () => edit('burn', () => { L.rules.itemsBurn = cb.checked; });
+  f.append(lb, cb); box.appendChild(f);
+
+  const en = $('#rEnemies'); en.innerHTML = '';
+  for (const [t, T] of Object.entries(ENEMY_TYPES)) {
+    const S = () => (L.skins.enemies[t] ??= {});
+    const set = (k, v) => edit(`en-${t}-${k}`, () => { if (v === null || v === undefined) delete S()[k]; else S()[k] = v; });
+    const b = document.createElement('div'); b.className = 'box';
+    const h = document.createElement('b'); h.textContent = `${ENEMY_ICON[t]} ${T.name}`;
+    const n = L.enemies.filter(e => e.type === t).length;
+    const c = document.createElement('small'); c.style.opacity = .6; c.textContent = `· ${n} en el mapa`; h.appendChild(c);
+    const d = document.createElement('div'); d.className = 'hint'; d.textContent = T.desc;
+    b.append(h, d);
+    const cur = L.skins.enemies[t] || {};
+    numField(b, 'Velocidad', cur.speed, { min: 0.5, max: 8, step: 0.1, placeholder: T.speed }, v => set('speed', v));
+    numField(b, 'Vida (golpes)', cur.hp, { min: 1, max: 10, step: 1, placeholder: T.hp }, v => set('hp', v));
+    numField(b, 'Puntos', cur.points, { min: 0, max: 9999, step: 10, placeholder: T.points }, v => set('points', v));
+    colorField(b, 'Color', cur.color, T.color, v => set('color', v));
+    assetSlot(b, 'Cara', cur.face, ['image'], v => set('face', v));
+    en.appendChild(b);
+  }
+}
+
+/* Aspecto: selectores de asset */
+function assetSlot(parent, label, value, kinds, onset) {
+  const row = document.createElement('div'); row.className = 'slot';
+  const th = document.createElement('div'); th.className = 'thumb';
+  const name = document.createElement('span'); name.textContent = label;
+  const s = document.createElement('select');
+  s.add(new Option('— por defecto —', ''));
+  for (const a of assets) if (kinds.includes(a.kind)) s.add(new Option((a.kind === 'glb' ? '🧊 ' : '') + a.name, a.id));
+  if (value && ![...s.options].some(o => o.value === value)) s.add(new Option('⚠ falta: ' + value, value));
+  s.value = value || '';
+  const paint = () => setThumb(th, assets.find(a => a.id === s.value));
+  s.onchange = () => { paint(); onset(s.value || undefined); };
+  const up = document.createElement('button'); up.className = 'mini'; up.textContent = '⬆'; up.title = 'Subir un archivo para esta casilla';
+  up.onclick = async () => {
+    const files = await pickFiles(kinds.includes('glb') ? 'image/*,.glb' : 'image/*', false);
+    if (!files.length) return;
+    const a = await addAsset(files[0]);
+    if (!a) return;
+    if (!kinds.includes(a.kind)) return toast('Aquí sólo valen imágenes');
+    onset(a.id);
+    refreshAll(true);
+  };
+  paint();
+  row.append(th, name, s, up); parent.appendChild(row);
+}
+function setThumb(el, a) {
+  el.textContent = ''; el.style.backgroundImage = '';
+  if (!a) return;
+  if (a.kind === 'glb') { el.textContent = '🧊'; return; }
+  if (!thumbs.has(a.id)) thumbs.set(a.id, URL.createObjectURL(a.blob));
+  el.style.backgroundImage = `url("${thumbs.get(a.id)}")`;
+}
+function buildLook() {
+  const sk = L.skins;
+  const p = $('#lPlayer'); p.innerHTML = '';
+  assetSlot(p, 'Cara', sk.player.face, ['image'], v => edit('pface', () => { if (v) sk.player.face = v; else delete sk.player.face; }));
+  colorField(p, 'Color', sk.player.color, PLAYER_COLOR, v => edit('pcolor', () => { if (v) sk.player.color = v; else delete sk.player.color; }));
+  const b = $('#lBlocks'); b.innerHTML = '';
+  for (const [k, n] of [['wall', 'Muro'], ['crate', 'Bloque'], ['floor', 'Suelo (se repite por casilla)']])
+    assetSlot(b, n, sk.blocks[k], ['image'], v => edit('blk' + k, () => { if (v) sk.blocks[k] = v; else delete sk.blocks[k]; }));
+  const it = $('#lItems'); it.innerHTML = '';
+  for (const [k, T] of [...Object.entries(ITEM_TYPES), ['exit', { name: 'Salida', icon: '🚪' }]])
+    assetSlot(it, `${T.icon} ${T.name}`, sk.items[k], ['image', 'glb'], v => edit('it' + k, () => { if (v) sk.items[k] = v; else delete sk.items[k]; }));
+}
+
+/* Assets */
+function pickFiles(accept, multiple = true) {
+  return new Promise(res => {
+    const inp = $('#fileAsset');
+    inp.accept = accept; inp.multiple = multiple; inp.value = '';
+    inp.onchange = () => res([...inp.files]);
+    inp.click();
+  });
+}
+// Las imágenes grandes se reducen a 1024 px para no llenar el almacenamiento
+async function shrinkImage(file) {
+  if (file.type === 'image/gif') return file;
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error(`"${file.name}" no es una imagen válida`);
+  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  if (k === 1 && file.size < 1.5e6) { bmp.close(); return file; }
+  const c = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+  return c.convertToBlob({ type, quality: 0.9 });
+}
+async function addAsset(file) {
+  try {
+    const isGlb = /\.glb$/i.test(file.name) || file.type === 'model/gltf-binary';
+    if (!isGlb && !file.type.startsWith('image/')) throw new Error(`"${file.name}": sólo imágenes o .glb`);
+    if (isGlb) {
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      if (String.fromCharCode(...head) !== 'glTF') throw new Error(`"${file.name}" no es un .glb válido`);
+      if (file.size > 20e6) throw new Error(`"${file.name}" pesa más de 20 MB`);
+    }
+    const blob = isGlb ? new Blob([file], { type: 'model/gltf-binary' }) : await shrinkImage(file);
+    const a = { id: uid('asset'), name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'asset',
+                kind: isGlb ? 'glb' : 'image', mime: blob.type || file.type, blob, created: Date.now() };
+    await Store.putAsset(a);
+    assets.unshift(a);
+    return a;
+  } catch (e) { toast(e.message); return null; }
+}
+$('#aUpload').onclick = async () => {
+  const files = await pickFiles('image/png,image/jpeg,image/webp,image/gif,.glb');
+  let n = 0;
+  for (const f of files) if (await addAsset(f)) n++;
+  if (n) { toast(`${n} asset(s) añadidos`); refreshAll(true); }
+};
+async function loadAssets() {
+  assets = (await Store.listAssets().catch(() => [])).sort((a, b) => (b.created || 0) - (a.created || 0));
+}
+function buildAssets() {
+  const used = collectAssetIds(L.skins);
+  const box = $('#aList'); box.innerHTML = '';
+  if (!assets.length) { box.innerHTML = '<p class="hint">Todavía no hay assets.</p>'; return; }
+  for (const a of assets) {
+    const row = document.createElement('div'); row.className = 'asset';
+    const th = document.createElement('div'); th.className = 'thumb'; setThumb(th, a);
+    const info = document.createElement('div');
+    const nm = document.createElement('input'); nm.value = a.name; nm.maxLength = 40; nm.title = 'Cambiar el nombre';
+    nm.onchange = async () => { a.name = nm.value.trim() || a.name; nm.value = a.name; await Store.putAsset(a); buildLook(); buildRules(); };
+    const sm = document.createElement('small');
+    sm.textContent = (a.kind === 'glb' ? 'Modelo 3D' : 'Imagen') + ' · ' + (a.blob.size / 1024).toFixed(0) + ' KB';
+    if (a.tag === 'face') sm.insertAdjacentHTML('beforeend', '<span class="tag">cara</span>');
+    if (used.has(a.id)) sm.insertAdjacentHTML('beforeend', '<span class="tag use">en este nivel</span>');
+    info.append(nm, sm);
+    const del = document.createElement('button'); del.className = 'mini'; del.textContent = '🗑'; del.title = 'Borrar';
+    del.onclick = () => deleteAsset(a);
+    row.append(th, info, del); box.appendChild(row);
+  }
+}
+async function deleteAsset(a) {
+  const levels = await Store.listLevels().catch(() => []);
+  const others = levels.filter(l => l.id !== L.id && collectAssetIds(l.skins).has(a.id)).map(l => l.name);
+  const prof = await Store.getMeta('characters').catch(() => null);
+  const inProfile = collectAssetIds(prof || {}).has(a.id);
+  let msg = `¿Borrar "${a.name}"?`;
+  if (others.length) msg += `\nTambién lo usan: ${others.join(', ')} (volverán al aspecto por defecto).`;
+  if (inProfile) msg += '\nEs una cara elegida en «Personajes».';
+  if (!confirm(msg + '\nNo se puede deshacer.')) return;
+  await Store.deleteAsset(a.id);
+  assets = assets.filter(x => x !== a);
+  URL.revokeObjectURL(thumbs.get(a.id)); thumbs.delete(a.id);
+  // Quita las referencias del nivel en edición
+  const before = snapshot();
+  const strip = o => { for (const [k, v] of Object.entries(o)) { if (v === a.id) delete o[k]; else if (v && typeof v === 'object') strip(v); } };
+  strip(L.skins);
+  if (!commit(before)) refreshAll(true);
+  toast('Asset borrado');
+}
+
+/* =====================================================================
+   6. VISTA PREVIA 3D (juego.html?preview=1 dentro de un iframe)
+   ===================================================================== */
+const prev = $('#prev');
+let prevReady = false, prevTimer = null;
+const prevVisible = () => getComputedStyle($('#prevWrap')).display !== 'none';
+function sendPreview(now = false) {
+  clearTimeout(prevTimer);
+  if (!prevReady || !prevVisible()) return;
+  prevTimer = setTimeout(() => prev.contentWindow.postMessage({ type: 'frikibomber-preview', level: cleanLevel() }, location.origin), now ? 0 : 350);
+}
+addEventListener('message', e => {
+  if (e.origin === location.origin && e.data?.type === 'frikibomber-preview-ready') { prevReady = true; sendPreview(true); }
+});
+$('#prevReset').onclick = () => prev.contentWindow?.postMessage({ type: 'frikibomber-preview', view: { yaw: 0, pitch: 1.05, zoom: 1 } }, location.origin);
+// En pantallas anchas se puede ocultar; en estrechas se alterna con el mapa
+const main = $('#main');
+$('#btn3d').onclick = () => {
+  main.classList.toggle('no3d');
+  localStorage.setItem('fbEditorNo3d', main.classList.contains('no3d') ? '1' : '');
+  requestAnimationFrame(() => { layoutGrid(); sendPreview(true); });
+};
+$('#viewSw').onclick = () => {
+  const on = main.classList.toggle('show3d');
+  $('#viewSw').textContent = on ? '🗺 Mapa' : '🧊 3D';
+  requestAnimationFrame(() => { layoutGrid(); sendPreview(true); });
+};
+if (localStorage.getItem('fbEditorNo3d')) main.classList.add('no3d');
+
+/* =====================================================================
+   7. REFRESCO GENERAL, NIVELES Y ARRANQUE
+   ===================================================================== */
+function refreshAll(rebuildPanels = false) {
+  if ($('#lvName') !== document.activeElement) $('#lvName').value = L.name;
+  $('#mW').value = L.width; $('#mH').value = L.height;
+  $('#bUndo').disabled = !undoStack.length; $('#bRedo').disabled = !redoStack.length;
+  if (rebuildPanels || !document.activeElement?.closest?.('#p-rules,#p-look')) { buildRules(); buildLook(); }
+  buildAssets();
+  layoutGrid();
+  validate();
+  sendPreview();
+}
+
+$('#lvName').oninput = () => edit('name', () => { L.name = $('#lvName').value.trim() || 'Sin nombre'; });
+$('#bUndo').onclick = undo;
+$('#bRedo').onclick = redo;
+$('#bSave').onclick = save;
+$('#bTest').onclick = async () => {
+  const w = window.open('', '_blank'); // se abre ya, para que no lo bloquee el navegador
+  if (!(await save())) { w?.close(); return; }
+  const url = 'juego.html?level=' + encodeURIComponent(L.id);
+  if (w) w.location.href = url; else location.href = url;
+};
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea') && e.key !== 's') return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
+  else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+});
+addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* Diálogo de niveles */
+async function showLevels() {
+  $('#dLevels').classList.remove('hidden');
+  const list = $('#lvList'); list.innerHTML = '';
+  const levels = (await Store.listLevels().catch(() => [])).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  if (!levels.length) list.innerHTML = '<p class="hint">Aún no has guardado ningún nivel.</p>';
+  for (const lv of levels) {
+    const row = document.createElement('div'); row.className = 'row' + (lv.id === L.id ? ' cur' : '');
+    const sp = document.createElement('span'); sp.textContent = lv.name;
+    const sm = document.createElement('small');
+    sm.textContent = `${lv.width ?? '?'}×${lv.height ?? '?'}` + (lv.updated ? ' · ' + new Date(lv.updated).toLocaleString() : '') + (lv.id === L.id ? ' · abierto' : '');
+    sp.appendChild(sm); row.appendChild(sp);
+    const b = (txt, title, fn, cls = '') => { const x = document.createElement('button'); x.textContent = txt; x.title = title; x.className = cls; x.onclick = fn; row.appendChild(x); };
+    b('✏', 'Editar', async () => { if (lv.id === L.id || confirmDiscard()) { await loadIntoEditor(lv); hideLevels(); } }, 'go');
+    b('⧉', 'Duplicar', async () => {
+      const c = normalizeLevel({ ...structuredClone(lv), id: uid('level'), name: lv.name + ' (copia)' });
+      await Store.putLevel(c); toast('Duplicado'); showLevels();
+    });
+    b('⬇', 'Exportar .zip', () => exportLevelZip(lv).catch(e => toast('Error al exportar: ' + e.message)));
+    b('🗑', 'Borrar', async () => {
+      if (!confirm(`¿Borrar "${lv.name}"? No se puede deshacer.`)) return;
+      await Store.deleteLevel(lv.id);
+      if (lv.id === L.id) { dirty = true; $('#dirty').classList.remove('hidden'); history.replaceState(null, '', 'editor.html'); }
+      showLevels();
+    });
+    list.appendChild(row);
+  }
+}
+const hideLevels = () => $('#dLevels').classList.add('hidden');
+$('#bLevels').onclick = showLevels;
+$('#lvClose').onclick = hideLevels;
+$('#dLevels').onclick = e => { if (e.target.id === 'dLevels') hideLevels(); };
+$('#lvNew').onclick = async () => {
+  if (!confirmDiscard()) return;
+  await loadIntoEditor(newLevel(), { fresh: true }); hideLevels();
+};
+$('#lvFromTest').onclick = async () => {
+  if (!confirmDiscard()) return;
+  const T = makeTestLevel();
+  await loadIntoEditor({ ...T, id: uid('level'), name: 'Copia del nivel de prueba' }, { fresh: true }); hideLevels();
+};
+$('#lvImport').onclick = () => $('#fileLevel').click();
+$('#fileLevel').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !confirmDiscard()) return;
+  try {
+    const lv = await importLevelFile(f);
+    await loadAssets();
+    await loadIntoEditor(lv); hideLevels();
+    toast(`Importado: ${lv.name}`);
+  } catch (err) { toast('Error al importar: ' + err.message); }
+};
+$('#lvExport').onclick = async () => {
+  try { await exportLevelZip(normalizeLevel(cleanLevel())); } catch (e) { toast('Error al exportar: ' + e.message); }
+};
+
+/* Arranque: ?level=<id>, si no el último editado, si no uno nuevo */
+(async () => {
+  await loadAssets();
+  const id = new URLSearchParams(location.search).get('level') || await Store.getMeta('editorLast').catch(() => null);
+  const saved = id ? await Store.getLevel(id).catch(() => null) : null;
+  if (saved) await loadIntoEditor(saved);
+  else await loadIntoEditor(newLevel(), { fresh: true });
+  prev.src = 'juego.html?preview=1';
+})();
+
+window.ED = { get L() { return L; }, applyTool, selectTool, save, undo, redo, Store, validate, refreshAll, commit, snapshot };
+</script>
+</body>
+</html>

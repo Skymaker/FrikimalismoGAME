@@ -102,6 +102,9 @@
   .gallery .face{position:relative;aspect-ratio:1;border-radius:14px;background:#323a68 center/cover no-repeat;cursor:pointer;border:3px solid transparent}
   .gallery .face.on{border-color:var(--accent)}
   .gallery .face button{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:0;background:#e63946;color:#fff;font-size:12px;cursor:pointer;line-height:24px;padding:0}
+  /* Vista previa embebida en el editor (juego.html?preview=1) */
+  body.preview .hud,body.preview .topbtns,body.preview #joy,body.preview #bombBtn,body.preview .overlay,body.preview #toast{display:none!important}
+  body.preview #c{cursor:grab}
   .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;z-index:30;background:#1d2340}
 </style>
 
@@ -148,9 +151,10 @@
 <div class="overlay" id="menu">
   <div class="card">
     <h1>💣 Frikibomber</h1>
-    <p>Fase 4 · enemigos</p>
+    <p>Bomberman en 3D · también en realidad aumentada</p>
     <button class="btn" id="btnPlayTest">▶ Jugar nivel de prueba</button>
     <button class="btn sec" id="btnFaces">🙂 Personajes y caras</button>
+    <a class="btn sec" href="editor.html" style="text-decoration:none">🛠 Editor de niveles</a>
     <h2>Mis niveles</h2>
     <div class="list" id="levelList"></div>
     <button class="btn sec" id="btnImport">📂 Importar nivel (.zip / .json)</button>
@@ -797,8 +801,9 @@ const AR = { mode: null, placing: false, tracking: false, userScale: 1, yaw: 0, 
 const idx = (x, y) => y * G.W + x;
 const tileAt = (x, y) => (x < 0 || y < 0 || x >= G.W || y >= G.H) ? WALL : G.grid[idx(x, y)];
 
-async function startLevel(raw) {
+async function startLevel(raw, opts = {}) {
   const L = normalizeLevel(raw);
+  const preview = !!opts.preview; // vista previa del editor: sin lógica de juego, lo oculto se ve en fantasma
   currentLevel = L;
   // Caras y colores del perfil (pantalla Personajes); lo que fije el propio nivel tiene prioridad
   const prof = await loadProfile();
@@ -890,9 +895,10 @@ async function startLevel(raw) {
     const i = idx(it.x, it.y), hidden = G.grid[i] === CRATE;
     const mesh = makeItemMesh(it.type);
     mesh.position.set(it.x, 0, it.y);
-    mesh.visible = !hidden;
+    mesh.visible = !hidden || preview;
+    if (preview && hidden) mesh.userData.spin.userData.baseY += 0.85; // flota sobre su bloque
     board.add(mesh);
-    G.items.set(i, { ...it, mesh, revealed: !hidden, revealT: hidden ? 0 : 1, locked: false });
+    G.items.set(i, { ...it, mesh, revealed: !hidden || preview, revealT: hidden && !preview ? 0 : 1, locked: false });
   }
 
   /* Puerta de salida */
@@ -900,7 +906,8 @@ async function startLevel(raw) {
     const mesh = makeExitMesh(G.looks.exit);
     mesh.position.set(L.exit.x, 0, L.exit.y);
     const revealed = G.grid[idx(L.exit.x, L.exit.y)] !== CRATE;
-    mesh.visible = revealed;
+    mesh.visible = revealed || preview;
+    if (preview && !revealed) mesh.position.y = 0.8;
     board.add(mesh);
     G.disposables.push(mesh.userData.panelMat);
     G.exit = { ...L.exit, mesh, revealed, open: false };
@@ -929,10 +936,10 @@ async function startLevel(raw) {
   if (AR.mode) applyARTransform();
   syncSun();
   snapCamera = true;
-  G.state = 'playing';
+  G.state = preview ? 'preview' : 'playing';
   updateHud(true);
   setScreen(null);
-  Store.setMeta('lastLevel', L.id).catch(() => {});
+  if (!preview) Store.setMeta('lastLevel', L.id).catch(() => {});
 }
 
 function disposeGame() {
@@ -1641,13 +1648,21 @@ function endGame(won, text) {
 /* ---------- Cámara ---------- */
 const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 let snapCamera = true;
+const PV = { yaw: 0, pitch: 1.05, zoom: 1 }; // cámara de la vista previa
 function updateCamera(dt) {
   if (!G?.player) return;
   const el = THREE.MathUtils.degToRad(camMode === 'follow' ? 56 : 62);
   let dist;
   const vfov = THREE.MathUtils.degToRad(camera.fov);
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-  if (camMode === 'follow') {
+  if (G.state === 'preview') {
+    // Vista previa: órbita alrededor del tablero (arrastrar = girar, rueda = zoom)
+    camTarget.set(0, 0, 0);
+    const R = Math.max(G.W, G.H) / 2 + 1;
+    dist = R / Math.tan(Math.min(vfov, hfov) / 2) * PV.zoom;
+    const e = PV.pitch;
+    camPos.set(Math.sin(PV.yaw) * Math.cos(e) * dist, Math.sin(e) * dist, Math.cos(PV.yaw) * Math.cos(e) * dist);
+  } else if (camMode === 'follow') {
     const P = G.player;
     camTarget.set(P.x - (G.W - 1) / 2, 0, P.y - (G.H - 1) / 2 + 0.3);
     dist = Math.max(8.5, 3.6 / Math.tan(hfov / 2)); // ~7 casillas de ancho también en vertical
@@ -1656,7 +1671,7 @@ function updateCamera(dt) {
     const halfW = G.W / 2 + 0.6, halfD = (G.H / 2 + 0.6) * Math.sin(el) + 0.5;
     dist = Math.max(halfW / Math.tan(hfov / 2), halfD / Math.tan(vfov / 2)) * 1.08 + 1.2;
   }
-  camPos.set(camTarget.x, camTarget.y + Math.sin(el) * dist, camTarget.z + Math.cos(el) * dist);
+  if (G.state !== 'preview') camPos.set(camTarget.x, camTarget.y + Math.sin(el) * dist, camTarget.z + Math.cos(el) * dist);
   const k = snapCamera ? 1 : 1 - Math.exp(-dt * 6);
   snapCamera = false;
   camera.position.lerp(camPos, k);
@@ -1881,6 +1896,7 @@ async function refreshLevelList() {
     row.appendChild(name);
     const btn = (txt, cls, title, fn) => { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.title = title; b.onclick = fn; row.appendChild(b); };
     btn('▶', 'play', 'Jugar', () => playLevelById(L.id));
+    if (!L.builtin) btn('✏', '', 'Editar', () => { location.href = 'editor.html?level=' + encodeURIComponent(L.id); });
     btn('⬇', '', 'Exportar .zip', async () => { try { await exportLevelZip(L.builtin ? makeTestLevel() : L); } catch (e) { toast('Error al exportar: ' + e.message); } });
     if (!L.builtin) btn('🗑', '', 'Borrar', async () => {
       if (!confirm(`¿Borrar "${L.name}"? No se puede deshacer.`)) return;
@@ -2541,7 +2557,7 @@ $('#whoColor').oninput = async e => {
    7. BUCLE PRINCIPAL (setAnimationLoop → compatible con WebXR)
    ===================================================================== */
 const clock = new THREE.Clock();
-let loopErrors = 0;
+let loopErrors = 0, lastLoopError = null;
 renderer.setAnimationLoop((time, frame) => {
   const dt = Math.min(0.05, clock.getDelta());
   // Un error en un fotograma no debe parar el bucle (Three.js no vuelve a programarlo si se lanza)
@@ -2551,22 +2567,72 @@ renderer.setAnimationLoop((time, frame) => {
     // En AR el juego espera mientras se coloca el tablero o no se ve el marcador
     const arWait = AR.placing || (AR.mode === 'marker' && !AR.tracking);
     if (G && G.state === 'playing' && !arWait) update(dt);
+    if (G?.state === 'preview') updateItems(dt);
     if (!AR.mode) updateCamera(dt);
-  } catch (e) { if (loopErrors++ < 5) console.error('Error en el bucle del juego:', e); }
+  } catch (e) { lastLoopError = e; if (loopErrors++ < 5) console.error('Error en el bucle del juego:', e); }
   renderer.render(scene, camera);
 });
 
 /* Arranque: ?level=<id> abre directamente un nivel guardado (lo usará el editor) */
 (async () => {
   $('#loading').remove();
-  const id = new URLSearchParams(location.search).get('level');
+  const params = new URLSearchParams(location.search);
+  if (params.has('preview')) return startPreview();
+  const id = params.get('level');
   if (id) await playLevelById(id);
   else await showMenu();
 })();
 
+/* Vista previa para el editor: recibe el nivel por postMessage (mismo origen) y lo monta sin lógica de juego */
+function startPreview() {
+  document.body.classList.add('preview');
+  document.body.classList.remove('in-menu');
+  setScreen(null);
+  let pending = null, busy = false;
+  const build = async () => {
+    if (busy) return;
+    busy = true;
+    while (pending) {
+      const L = pending; pending = null;
+      try { await startLevel(L, { preview: true }); }
+      catch (e) { console.warn('Vista previa:', e); }
+    }
+    busy = false;
+  };
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.data?.type !== 'frikibomber-preview') return;
+    if (e.data.view) { Object.assign(PV, e.data.view); snapCamera = true; }
+    if (e.data.level) { pending = e.data.level; build(); }
+  });
+  // Girar arrastrando y acercar con la rueda o pellizcando
+  const cv = $('#c'), ptrs = new Map();
+  let pinch = 0;
+  cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch {} });
+  cv.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) return;
+    if (ptrs.size === 1) {
+      PV.yaw -= (e.clientX - p.x) * 0.008;
+      PV.pitch = Math.min(1.5, Math.max(0.25, PV.pitch + (e.clientY - p.y) * 0.006));
+      snapCamera = true;
+    }
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) { PV.zoom = Math.min(2, Math.max(0.35, PV.zoom * pinch / d)); snapCamera = true; }
+      pinch = d;
+    }
+  });
+  const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); PV.zoom = Math.min(2, Math.max(0.35, PV.zoom * Math.exp(e.deltaY * 0.001))); snapCamera = true; }, { passive: false });
+  cv.addEventListener('dblclick', () => { Object.assign(PV, { yaw: 0, pitch: 1.05, zoom: 1 }); snapCamera = true; });
+  parent?.postMessage({ type: 'frikibomber-preview-ready' }, location.origin);
+}
+
 // Para depurar desde la consola
 window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile, ITEM_TYPES, ENEMY_TYPES, VICTORY_MODES,
-  AR, startMarker, exitAR, drawMarker, camera, renderer };
+  AR, startMarker, exitAR, drawMarker, camera, renderer, get lastLoopError() { return lastLoopError; } };
 </script>
 </body>
 </html>

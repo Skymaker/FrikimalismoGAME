@@ -6,7 +6,7 @@ Juego tipo Bomberman en 3D, jugable en AR, con caras personalizables a partir de
 Cada archivo HTML lleva su CSS y JS embebidos; Three.js se carga desde CDN.
 
 - `juego.html` — el juego.
-- `editor.html` — editor de niveles (pendiente).
+- `editor.html` — editor de niveles: mapa 2D, vista previa 3D, reglas, aspecto (imágenes y modelos `.glb`) y gestor de assets.
 
 ## Probar en local
 
@@ -14,7 +14,8 @@ Cada archivo HTML lleva su CSS y JS embebidos; Three.js se carga desde CDN.
 python -m http.server 8765
 ```
 
-Abre <http://localhost:8765/juego.html>. Para jugar en el móvil (y para la AR) hace falta servirlo por HTTPS.
+Abre <http://localhost:8765/juego.html> (o `editor.html`).
+También está publicado en <https://skymaker.github.io/FrikimalismoGAME/juego.html>. Para jugar en el móvil (y para la AR) hace falta servirlo por HTTPS.
 
 Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC.
 
@@ -26,5 +27,16 @@ Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC.
 4. ✅ Enemigos configurables (vagabundo, perseguidor, bombardero)
 5. ✅ Caras desde foto o cámara (quitar fondo con MediaPipe + encuadre)
 6. ✅ AR: WebXR sobre superficies (Android) e imagen marcador con MindAR (iPhone y resto)
-7. ⬜ Editor de niveles
+7. ✅ Editor de niveles
 8. ⬜ Nivel de prueba final y pulido
+
+## Editor
+
+- **Pintar**: terreno (suelo, muro, bloque), jugador, enemigos, objetos y salida. Clic derecho o la goma borran.
+  Lo que se pone sobre un bloque queda escondido hasta que se rompe.
+- **Mapa**: tamaño (5–41), patrón clásico, bloques al azar, esconder objetos bajo bloques.
+- **Reglas**: objetivo, tiempo, vidas, bombas, alcance, velocidad… y ajustes por tipo de enemigo.
+- **Aspecto** y **Assets**: caras, colores y texturas o modelos `.glb` propios del nivel.
+- **Probar** guarda el nivel y lo abre en `juego.html?level=<id>`. Deshacer/rehacer con Ctrl+Z / Ctrl+Y y guardar con Ctrl+S.
+- La vista 3D es `juego.html?preview=1` dentro de un iframe (mismo motor que el juego).
+- La capa de datos (formato de nivel, IndexedDB, `.zip`) está copiada en los dos archivos: si cambia, hay que mantenerlas iguales.
