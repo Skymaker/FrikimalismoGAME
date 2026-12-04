@@ -41,7 +41,7 @@ Todas las fases están hechas:
 ## AR con marcador
 
 El marcador es el logo de Frikimalismo FM en blanco y negro, centrado, con un marco grueso y una esquina negra que indica cuál es «arriba».
-Se ve y se descarga en el juego: AR → «Ver marcador». MindAR lo compila la primera vez y lo guarda en IndexedDB (meta `markerTargets_v2`; si cambia el dibujo, hay que cambiar esa clave).
+Se ve y se descarga en el juego (AR → «Ver marcador»), en PDF A4 listo para imprimir (18 cm, sin librerías) o en PNG. MindAR lo compila la primera vez y lo guarda en IndexedDB (meta `markerTargets_v2`; si cambia el dibujo, hay que cambiar esa clave).
 
 ## Personajes
 

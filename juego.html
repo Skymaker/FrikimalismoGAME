@@ -267,7 +267,8 @@
     <h1><i data-ic="image"></i> Marcador</h1>
     <p>Imprímelo (A4 o más grande) o muéstralo en otra pantalla, y déjalo plano sobre la mesa. El tablero aparecerá encima.</p>
     <img id="markerImg" alt="Imagen marcador para la AR">
-    <button class="btn" id="markerDownload"><i data-ic="download"></i> Descargar PNG</button>
+    <button class="btn" id="markerPdf"><i data-ic="printer"></i> Descargar PDF (A4)</button>
+    <button class="btn sec" id="markerDownload"><i data-ic="download"></i> Descargar PNG</button>
     <button class="btn sec" id="markerFull"><i data-ic="fullscreen"></i> Pantalla completa</button>
     <button class="btn sec" id="markerBack">Volver</button>
   </div>
@@ -2542,11 +2543,51 @@ async function showARMenu() {
     : xr ? 'Tu dispositivo admite AR sobre superficies. También puedes usar la imagen marcador.'
          : 'Este navegador no admite AR sobre superficies (por ejemplo, en iPhone): usa la imagen marcador.';
 }
+// PDF A4 de una página, sin librerías: la imagen del marcador como JPEG (DCTDecode) y texto en Helvetica
+function markerPdf() {
+  const W = 595.28, H = 841.89, mm = 72 / 25.4, NL = '\n';
+  const side = 180 * mm, ix = (W - side) / 2, iy = (H - side) / 2 - 10 * mm;
+  const jpg = atob(drawMarker(2000).toDataURL('image/jpeg', 0.95).split(',')[1]);
+  const txt = (str, size, y) => {
+    const s = str.replace(/[\\()]/g, '\\$&');
+    const w = str.length * size * 0.5; // centrado aproximado
+    return `BT /F1 ${size} Tf ${((W - w) / 2).toFixed(2)} ${y.toFixed(2)} Td (${s}) Tj ET` + NL;
+  };
+  const content =
+    txt('Frikibomber · marcador AR', 20, H - 25 * mm) +
+    txt('Imprímelo al 100 % (sin ajustar a la página) y déjalo plano sobre la mesa.', 10, H - 33 * mm) +
+    `q ${side.toFixed(2)} 0 0 ${side.toFixed(2)} ${ix.toFixed(2)} ${iy.toFixed(2)} cm /Im1 Do Q` + NL +
+    txt('Abre el juego, pulsa AR y apunta la cámara al marcador.', 10, iy - 10 * mm);
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R >> /XObject << /Im1 5 0 R >> >> /Contents 6 0 R >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    `<< /Type /XObject /Subtype /Image /Width 2000 /Height 2000 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>` + NL + 'stream' + NL + jpg + NL + 'endstream',
+    `<< /Length ${content.length} >>` + NL + 'stream' + NL + content + 'endstream',
+  ];
+  // Todo es latin-1 (WinAnsi): cada carácter es un byte
+  let out = '%PDF-1.4' + NL + '%\xe2\xe3\xcf\xd3' + NL;
+  const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj` + NL + o + NL + 'endobj' + NL; });
+  const xref = out.length;
+  out += 'xref' + NL + `0 ${objs.length + 1}` + NL + '0000000000 65535 f ' + NL +
+    offs.map(o => String(o).padStart(10, '0') + ' 00000 n ' + NL).join('');
+  out += 'trailer' + NL + `<< /Size ${objs.length + 1} /Root 1 0 R >>` + NL + 'startxref' + NL + xref + NL + '%%EOF' + NL;
+  const bytes = new Uint8Array(out.length);
+  for (let i = 0; i < out.length; i++) { const c = out.charCodeAt(i); bytes[i] = c < 256 ? c : 63; }
+  return new Blob([bytes], { type: 'application/pdf' });
+}
+
 async function showMarkerView() {
   await markerLogoReady;
   const url = drawMarker(1600).toDataURL('image/png');
   $('#markerImg').src = url;
   $('#markerDownload').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = 'frikibomber-marcador.png'; a.click(); };
+  $('#markerPdf').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(markerPdf()); a.download = 'frikibomber-marcador-A4.pdf'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
   setScreen('markerView');
 }
 
@@ -3022,7 +3063,7 @@ function startPreview() {
 
 // Para depurar desde la consola
 window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile, ITEM_TYPES, ENEMY_TYPES, VICTORY_MODES,
-  AR, startMarker, exitAR, drawMarker, camera, renderer, ic, ICONS, get lastLoopError() { return lastLoopError; } };
+  AR, startMarker, exitAR, drawMarker, markerPdf, camera, renderer, ic, ICONS, get lastLoopError() { return lastLoopError; } };
 </script>
 </body>
 </html>
