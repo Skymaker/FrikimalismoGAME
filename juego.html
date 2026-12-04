@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d2340">
+<!-- Al añadirlo a la pantalla de inicio se abre a pantalla completa (iPhone no permite la pantalla completa en el navegador) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frikibomber">
 <title>Frikibomber — Juego</title>
 <style>
   :root{--accent:#ffb703;--panel:rgba(20,24,46,.82);--card:#262d52;--row:#323a68}
@@ -44,6 +50,8 @@
   .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;
     background:rgba(10,12,28,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
   .overlay.hidden{display:none}
+  html{touch-action:none}
+  .card{touch-action:pan-y} /* se puede desplazar, pero no ampliar con dos dedos */
   .card{background:var(--card);border-radius:22px;padding:22px;max-width:440px;width:100%;max-height:92vh;overflow:auto;
     box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
   .card h1{margin:0 0 4px;font-size:30px;letter-spacing:.5px}
@@ -196,6 +204,7 @@
     <button class="btn sec" id="btnImport"><i data-ic="folder"></i> Importar nivel (.zip / .json)</button>
     <button class="btn sec" id="btnRandom"></button>
     <button class="btn sec" id="btnSound"></button>
+    <button class="btn sec" id="btnFull"></button>
   </div>
 </div>
 
@@ -235,6 +244,7 @@
     <button class="btn sec" id="btnEditCur"><i data-ic="pencil"></i> Editar este nivel</button>
     <button class="btn sec" id="btnRandom2" title="Se aplica al reiniciar"></button>
     <button class="btn sec" id="btnSound2"></button>
+    <button class="btn sec" id="btnFull2"></button>
     <button class="btn sec" id="btnMenu">Menú principal</button>
   </div>
 </div>
@@ -2275,7 +2285,47 @@ $('#btnEditCur').onclick = () => { if (currentLevel) location.href = 'editor.htm
 function syncSoundButtons() {
   for (const b of ['#btnSound', '#btnSound2']) $(b).innerHTML = Sfx.muted ? `${ic('mute')} Sonido: no` : `${ic('sound')} Sonido: sí`;
   for (const b of ['#btnRandom', '#btnRandom2']) $(b).innerHTML = `${ic('dice')} Mejoras: ${randomUpgrades() ? 'aleatorias en cada partida' : 'las del nivel'}`;
+  for (const b of ['#btnFull', '#btnFull2']) {
+    $(b).innerHTML = `${ic('fullscreen')} Pantalla completa: ${FullScreen.wanted() ? 'sí' : 'no'}`;
+    $(b).classList.toggle('hidden', !FullScreen.can);
+  }
 }
+
+/* Pantalla completa: los navegadores solo la permiten tras un gesto, así que se pide con cada toque o tecla
+   mientras esté activada (por defecto sí). En iPhone no existe para páginas: se usa «Añadir a pantalla de inicio»
+   (manifest.webmanifest con display fullscreen). No se aplica en la vista previa del editor (iframe). */
+const FullScreen = {
+  el: document.documentElement,
+  embedded: window.top !== window || new URLSearchParams(location.search).has('preview'),
+  get can() { return !this.embedded && !!(this.el.requestFullscreen || this.el.webkitRequestFullscreen); },
+  active: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
+  wanted: () => localStorage.getItem('fbFullscreen') !== '0',
+  enter() {
+    if (!this.can || this.active()) return;
+    try {
+      const p = this.el.requestFullscreen ? this.el.requestFullscreen({ navigationUI: 'hide' }) : this.el.webkitRequestFullscreen();
+      p?.catch?.(() => {});
+    } catch {}
+  },
+  exit() {
+    if (!this.active()) return;
+    try { (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen())?.catch?.(() => {}); } catch {}
+  },
+};
+addEventListener('pointerup', () => { if (FullScreen.wanted()) FullScreen.enter(); }, true);
+// Sin zoom del navegador al pellizcar (Safari ignora user-scalable=no) ni con Ctrl+rueda / pellizco del trackpad.
+// Los gestos propios (encuadre de caras, vista previa) usan pointer events y siguen funcionando.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+addEventListener('keydown', e => { if (e.key !== 'Escape' && FullScreen.wanted()) FullScreen.enter(); }, true);
+for (const b of ['#btnFull', '#btnFull2']) $(b).onclick = () => {
+  const on = !FullScreen.wanted();
+  localStorage.setItem('fbFullscreen', on ? '' : '0');
+  if (on) FullScreen.enter(); else FullScreen.exit();
+  syncSoundButtons();
+};
 for (const b of ['#btnSound', '#btnSound2']) $(b).onclick = () => {
   Sfx.muted = !Sfx.muted;
   localStorage.setItem('fbMute', Sfx.muted ? '1' : '');
@@ -2449,7 +2499,13 @@ function drawMarker(size) {
   return c;
 }
 
+// El marcador por defecto va ya compilado en marcador.mind (generado a partir de drawMarker(640) con MindAR 1.2.5:
+// si cambia el dibujo hay que volver a generarlo). Solo si no se puede descargar (p. ej. abierto como file://) se compila aquí.
 async function getMarkerTargets(Compiler, onProgress) {
+  try {
+    const r = await fetch('marcador.mind');
+    if (r.ok) return new Uint8Array(await r.arrayBuffer());
+  } catch {}
   const cached = await Store.getMeta(MARKER_KEY).catch(() => null);
   if (cached) return cached;
   await markerLogoReady;
@@ -2478,7 +2534,7 @@ async function startMarker(source = null) {
     arHint('Cargando el detector de imágenes…');
     const { Controller, Compiler } = await import(MINDAR_URL);
     if (AR.mode !== 'marker') return;
-    const targets = await getMarkerTargets(Compiler, p => arHint(`Preparando el marcador (solo la primera vez)… ${Math.round(p)}%`));
+    const targets = await getMarkerTargets(Compiler, p => arHint(`Preparando el marcador… ${Math.round(p)}%`));
     if (AR.mode !== 'marker') return;
     const iw = source.videoWidth || source.width, ih = source.videoHeight || source.height;
     AR.controller = new Controller({ inputWidth: iw, inputHeight: ih, maxTrack: 1, onUpdate: onMarkerUpdate });

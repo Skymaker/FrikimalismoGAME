@@ -17,6 +17,9 @@ python -m http.server 8765
 Abre <http://localhost:8765/juego.html> (o `editor.html`).
 También está publicado en <https://skymaker.github.io/FrikimalismoGAME/juego.html>. Para jugar en el móvil (y para la AR) hace falta servirlo por HTTPS.
 
+El juego se pone a pantalla completa con el primer toque (se puede desactivar en el menú o en la pausa) y no deja ampliar con dos dedos.
+En iPhone el navegador no permite la pantalla completa: hay que usar «Compartir → Añadir a pantalla de inicio» (`manifest.webmanifest`).
+
 Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (Esc pausa). En el menú está «Cómo jugar».
 
 ## Estado
@@ -41,7 +44,7 @@ Todas las fases están hechas:
 ## AR con marcador
 
 El marcador es el logo de Frikimalismo FM en blanco y negro, centrado, con un marco grueso y una esquina negra que indica cuál es «arriba».
-Se ve y se descarga en el juego (AR → «Ver marcador»), en PDF A4 listo para imprimir (18 cm, sin librerías) o en PNG. MindAR lo compila la primera vez y lo guarda en IndexedDB (meta `markerTargets_v2`; si cambia el dibujo, hay que cambiar esa clave).
+Se ve y se descarga en el juego (AR → «Ver marcador»), en PDF A4 listo para imprimir (18 cm, sin librerías) o en PNG. El marcador va ya compilado en `marcador.mind` (MindAR 1.2.5), así que no hay que esperar a que se prepare. Si se cambia el dibujo de `drawMarker`, hay que volver a generar ese archivo. Solo si no se puede descargar (por ejemplo, abriendo el HTML como archivo local) se compila en el navegador.
 
 ## Personajes
 

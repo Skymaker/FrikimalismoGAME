@@ -2,12 +2,12 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d2340">
 <title>Frikibomber — Editor de niveles</title>
 <style>
   :root{--accent:#ffb703;--bg:#1d2340;--panel:#262d52;--row:#323a68;--line:#3d4680;--bad:#ff6b6b;--warn:#ffd166;--ok:#06d6a0}
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y} /* sin zoom con dos dedos */
   html,body{margin:0;height:100%;color:#fff;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
   body{display:flex;flex-direction:column;overflow:hidden}
   button,input,select{font:inherit;color:inherit}
@@ -602,6 +602,10 @@ function makeTestLevel() {
    2. ESTADO DEL EDITOR
    ===================================================================== */
 hydrateIcons();
+// Sin zoom del navegador al pellizcar (Safari ignora user-scalable=no) ni con Ctrl+rueda / pellizco del trackpad
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 let L = null;                 // nivel en edición (normalizado)
 let dirty = false;
 let undoStack = [], redoStack = [];
