@@ -17,7 +17,7 @@ python -m http.server 8765
 Abre <http://localhost:8765/juego.html> (o `editor.html`).
 También está publicado en <https://skymaker.github.io/FrikimalismoGAME/juego.html>. Para jugar en el móvil (y para la AR) hace falta servirlo por HTTPS.
 
-Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC.
+Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC (Esc pausa). En el menú está «Cómo jugar».
 
 ## Estado
 
@@ -28,7 +28,7 @@ Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC.
 5. ✅ Caras desde foto o cámara (quitar fondo con MediaPipe + encuadre)
 6. ✅ AR: WebXR sobre superficies (Android) e imagen marcador con MindAR (iPhone y resto)
 7. ✅ Editor de niveles
-8. ⬜ Nivel de prueba final y pulido
+8. ✅ Nivel de prueba diseñado a mano y pulido: presentación con el objetivo, récords por nivel, resumen al acabar, sonido sí/no y pantalla «Cómo jugar»
 
 ## Editor
 

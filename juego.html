@@ -105,6 +105,25 @@
   /* Vista previa embebida en el editor (juego.html?preview=1) */
   body.preview .hud,body.preview .topbtns,body.preview #joy,body.preview #bombBtn,body.preview .overlay,body.preview #toast{display:none!important}
   body.preview #c{cursor:grab}
+  /* Presentación del nivel */
+  #intro{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;
+    background:var(--panel);padding:18px 26px;border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.4);max-width:88vw;animation:introIn .35s ease-out}
+  #intro h2{margin:0 0 6px;font-size:26px}
+  #intro p{margin:0;opacity:.9;font-weight:700}
+  #intro b{display:block;margin-top:10px;font-size:30px;color:var(--accent)}
+  @keyframes introIn{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
+  body.preview #intro{display:none!important}
+  .goal{background:var(--row);border-radius:12px;padding:8px 12px;margin:4px 0 12px;font-weight:700}
+  .stats{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+  .stats span{background:var(--row);border-radius:999px;padding:6px 12px;font-weight:800}
+  .record{color:var(--accent);font-weight:900;font-size:18px;margin:4px 0 10px}
+  /* Cómo jugar */
+  .help{text-align:left;font-size:14px}
+  .help h2{margin-top:14px}
+  .help ul{margin:4px 0;padding-left:20px}
+  .help li{margin:3px 0}
+  .helpGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .helpGrid div{background:var(--row);border-radius:10px;padding:6px 8px;font-size:13px}
   .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;z-index:30;background:#1d2340}
 </style>
 
@@ -153,11 +172,37 @@
     <h1>💣 Frikibomber</h1>
     <p>Bomberman en 3D · también en realidad aumentada</p>
     <button class="btn" id="btnPlayTest">▶ Jugar nivel de prueba</button>
+    <button class="btn sec" id="btnHelp">❓ Cómo jugar</button>
     <button class="btn sec" id="btnFaces">🙂 Personajes y caras</button>
     <a class="btn sec" href="editor.html" style="text-decoration:none">🛠 Editor de niveles</a>
     <h2>Mis niveles</h2>
     <div class="list" id="levelList"></div>
     <button class="btn sec" id="btnImport">📂 Importar nivel (.zip / .json)</button>
+    <button class="btn sec" id="btnSound"></button>
+  </div>
+</div>
+
+<!-- Cómo jugar -->
+<div class="overlay hidden" id="help">
+  <div class="card wide help">
+    <h1 style="text-align:center">❓ Cómo jugar</h1>
+    <h2>Controles</h2>
+    <ul>
+      <li><b>Móvil</b>: arrastra en la mitad izquierda para moverte (joystick) y pulsa 💣 para poner una bomba.</li>
+      <li><b>PC</b>: WASD o flechas para moverte, espacio para la bomba, Esc para pausar.</li>
+      <li>🎥 cambia la cámara (seguir al jugador o ver todo el tablero) y 🕶 abre la realidad aumentada.</li>
+    </ul>
+    <h2>Objetivo</h2>
+    <ul>
+      <li>Las bombas explotan en cruz y rompen los bloques 📦. Debajo pueden esconderse objetos, la llave o la salida.</li>
+      <li>Cada nivel tiene su objetivo (aparece al empezar y en la pausa). Normalmente: elimina a los enemigos, coge la llave y sal por la puerta.</li>
+      <li>¡Cuidado con tus propias llamas! Si te alcanzan pierdes una vida. Lo que sobra de tiempo al ganar suma puntos.</li>
+    </ul>
+    <h2>Objetos</h2>
+    <div class="helpGrid" id="helpItems"></div>
+    <h2>Enemigos</h2>
+    <div class="helpGrid" id="helpEnemies"></div>
+    <button class="btn" id="btnHelpBack" style="margin-top:14px">Volver</button>
   </div>
 </div>
 
@@ -165,9 +210,12 @@
 <div class="overlay hidden" id="pause">
   <div class="card">
     <h1>⏸ Pausa</h1>
+    <div class="goal" id="pauseGoal"></div>
     <button class="btn" id="btnResume">Continuar</button>
     <button class="btn sec" id="btnRestart">Reiniciar nivel</button>
     <button class="btn sec" id="btnExportCur">⬇ Exportar este nivel</button>
+    <button class="btn sec" id="btnEditCur">✏ Editar este nivel</button>
+    <button class="btn sec" id="btnSound2"></button>
     <button class="btn sec" id="btnMenu">Menú principal</button>
   </div>
 </div>
@@ -177,6 +225,8 @@
   <div class="card">
     <h1 id="overTitle">💥 Game Over</h1>
     <p id="overText"></p>
+    <div class="stats" id="overStats"></div>
+    <div class="record" id="overRecord"></div>
     <button class="btn" id="btnRetry">Reintentar</button>
     <button class="btn sec" id="btnMenu2">Menú principal</button>
   </div>
@@ -248,6 +298,7 @@
 <input type="file" id="photoIn" accept="image/*" hidden>
 
 <div id="toast"></div>
+<div id="intro" class="hidden"><h2 id="introName"></h2><p id="introGoal"></p><b id="introGo"></b></div>
 <div class="loading" id="loading">Cargando…</div>
 <input type="file" id="fileIn" accept=".zip,.json,application/zip,application/json" hidden>
 
@@ -331,6 +382,15 @@ const VICTORY_MODES = {
   'enemies-exit': 'Eliminar a los enemigos y llegar a la salida',
   'enemies-key-exit': 'Eliminar a los enemigos → aparece la llave → salida',
   'enemies': 'Eliminar a todos los enemigos',
+};
+
+// Texto corto del objetivo (presentación del nivel y pausa)
+const GOAL_TEXT = {
+  'exit': 'Encuentra la salida 🚪',
+  'key-exit': 'Encuentra la llave 🔑 y la salida 🚪',
+  'enemies-exit': 'Elimina a los enemigos 👾 y llega a la salida 🚪',
+  'enemies-key-exit': 'Elimina a los enemigos 👾, coge la llave 🔑 y escapa por la salida 🚪',
+  'enemies': 'Elimina a todos los enemigos 👾',
 };
 
 function normalizeLevel(raw) {
@@ -506,35 +566,38 @@ function imageTexture(img, repeatX = 1, repeatY = 1) {
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function makeTestLevel() {
-  const W = 15, H = 13, rng = mulberry32(1234);
-  const enemies = [{ type: 'wander', x: 13, y: 1 }, { type: 'chaser', x: 1, y: 11 }, { type: 'bomber', x: 13, y: 11 }, { type: 'wander', x: 7, y: 5 }];
-  const clear = new Set();
-  const keep = (x, y) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => clear.add((x + dx) + ',' + (y + dy)));
-  keep(1, 1); keep(2, 1); keep(1, 2);
-  enemies.forEach(e => keep(e.x, e.y));
-  const tiles = [];
-  for (let y = 0; y < H; y++) {
-    let r = '';
-    for (let x = 0; x < W; x++) {
-      if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || (x % 2 === 0 && y % 2 === 0)) r += '#';
-      else if (!clear.has(x + ',' + y) && rng() < 0.6) r += 'B';
-      else r += '.';
-    }
-    tiles.push(r);
-  }
-  // Salida, llave y power-ups escondidos bajo bloques (posiciones fijas gracias a la semilla)
-  const crates = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y][x] === 'B' && x + y > 4) crates.push({ x, y });
-  for (let i = crates.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [crates[i], crates[j]] = [crates[j], crates[i]]; }
-  const exit = crates.find(c => c.x + c.y >= 16);
-  const pool = crates.filter(c => c !== exit);
-  const hidden = ['key', 'bomb', 'bomb', 'bomb', 'fire', 'fire', 'fire', 'speed', 'speed', 'kick', 'pass', 'shield',
-                  'life', 'gem', 'gem', 'coin', 'coin', 'coin', 'coin', 'coin', 'coin'];
-  const items = hidden.map((type, i) => ({ type, ...pool[i] }));
-  items.push({ type: 'coin', x: 3, y: 1 }, { type: 'coin', x: 1, y: 3 }); // a la vista, junto al inicio
+  // Mapa diseñado a mano, simétrico: cada personaje empieza en un hueco que hay que abrir a bombazos
+  const tiles = [
+    '###############',
+    '#..BB.B.B.BB..#',
+    '#.#B#B#.#B#B#.#',
+    '#BB.BBB.BBB.BB#',
+    '#B#.#B#.#B#.#B#',
+    '#B.B.B...B.B.B#',
+    '#B#B#.#.#.#B#B#',
+    '#B.B.B...B.B.B#',
+    '#B#.#B#.#B#.#B#',
+    '#BB.BBB.BBB.BB#',
+    '#.#B#B#.#B#B#.#',
+    '#..BB.B.B.BB..#',
+    '###############',
+  ];
+  const enemies = [{ type: 'wander', x: 13, y: 1 }, { type: 'wander', x: 7, y: 6 },
+                   { type: 'chaser', x: 1, y: 11 }, { type: 'bomber', x: 13, y: 11 }];
+  const at = (type, list) => list.map(([x, y]) => ({ type, x, y }));
+  const items = [
+    ...at('key', [[2, 9]]),                                   // llave: abajo a la izquierda, junto al perseguidor
+    ...at('bomb', [[4, 1], [5, 5], [11, 7]]),
+    ...at('fire', [[1, 3], [9, 3], [5, 9]]),
+    ...at('speed', [[10, 1], [3, 11]]),
+    ...at('kick', [[13, 5]]), ...at('pass', [[8, 11]]), ...at('shield', [[6, 3]]), ...at('life', [[1, 7]]),
+    ...at('gem', [[3, 7], [11, 5]]),
+    ...at('coin', [[4, 3], [10, 3], [4, 9], [10, 9], [13, 7], [1, 5]]),   // escondidas
+    ...at('coin', [[2, 1], [7, 3], [7, 9], [12, 11]]),                    // a la vista
+  ];
   return normalizeLevel({
     id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
-    items, exit, rules: {}, skins: {}
+    items, exit: { x: 12, y: 9 }, rules: {}, skins: {}
   });
 }
 
@@ -936,7 +999,14 @@ async function startLevel(raw, opts = {}) {
   if (AR.mode) applyARTransform();
   syncSun();
   snapCamera = true;
-  G.state = preview ? 'preview' : 'playing';
+  G.state = preview ? 'preview' : 'intro';
+  G.introT = 2.4;
+  if (!preview) {
+    $('#introName').textContent = L.name;
+    $('#introGoal').textContent = GOAL_TEXT[R.victory];
+    $('#introGo').textContent = '¡Preparados!';
+    $('#intro').classList.remove('hidden');
+  }
   updateHud(true);
   setScreen(null);
   if (!preview) Store.setMeta('lastLevel', L.id).catch(() => {});
@@ -1637,11 +1707,41 @@ function update(dt) {
   updateHud();
 }
 
+// Presentación: nombre y objetivo durante unos segundos antes de empezar
+function updateIntro(dt) {
+  const before = G.introT;
+  G.introT -= dt;
+  if (before > 0.7 && G.introT <= 0.7) { $('#introGo').textContent = '¡Ya!'; Sfx.seq([784, 1175], 0.08, 'square', 0.04); }
+  if (G.introT <= 0) { G.state = 'playing'; $('#intro').classList.add('hidden'); }
+}
+const hideIntro = () => $('#intro').classList.add('hidden');
+
+/* Récords: mejor puntuación por nivel (meta 'records' = {idNivel: {score, date}}) */
+async function saveRecord(id, score) {
+  const rec = (await Store.getMeta('records').catch(() => null)) || {};
+  const prev = rec[id]?.score ?? null;
+  if (prev === null || score > prev) { rec[id] = { score, date: Date.now() }; await Store.setMeta('records', rec).catch(() => {}); }
+  return prev;
+}
+
 function endGame(won, text) {
   if (G.state === 'over') return;
   G.state = 'over';
+  hideIntro();
   $('#overTitle').textContent = won ? '🏆 ¡Victoria!' : '💥 Game Over';
   $('#overText').textContent = text;
+  const total = G.L.enemies.length, killed = total - G.enemies.length;
+  const used = Math.round(G.rules.timeLimit - G.time);
+  const stats = [`⭐ ${G.score}`, ...(total ? [`👾 ${killed}/${total}`] : []), `⏱ ${Math.floor(used / 60)}:${String(used % 60).padStart(2, '0')}`];
+  const box = $('#overStats'); box.innerHTML = '';
+  for (const t of stats) { const sp = document.createElement('span'); sp.textContent = t; box.appendChild(sp); }
+  const rec = $('#overRecord'); rec.textContent = '';
+  const L = G.L, score = G.score;
+  if (won) saveRecord(L.id, score).then(prev => {
+    if (G?.L !== L) return;
+    rec.textContent = prev === null ? '🏆 ¡Primer récord en este nivel!' : score > prev ? `🏆 ¡Nuevo récord! (antes ${prev})` : `Récord: ${prev}`;
+  });
+  else Store.getMeta('records').then(r => { if (G?.L === L && r?.[L.id]) rec.textContent = `Récord: ${r[L.id].score}`; }).catch(() => {});
   setScreen('over');
 }
 
@@ -1787,19 +1887,20 @@ function inputToBoard() {
    ===================================================================== */
 const Sfx = {
   ctx: null,
+  muted: localStorage.getItem('fbMute') === '1',
   unlock() {
     if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   },
   tone(f0, f1, dur, type = 'square', vol = 0.06) {
-    const c = this.ctx; if (!c) return;
+    const c = this.ctx; if (!c || this.muted) return;
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur);
   },
   noise(dur, vol, f0, f1) {
-    const c = this.ctx; if (!c) return;
+    const c = this.ctx; if (!c || this.muted) return;
     const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const src = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
@@ -1854,8 +1955,9 @@ function popup(text) {
 }
 
 function setScreen(name) {
-  for (const id of ['menu', 'pause', 'over', 'faces', 'arMenu', 'markerView']) $('#' + id).classList.toggle('hidden', id !== name);
-  document.body.classList.toggle('in-menu', name === 'menu' || name === 'faces');
+  for (const id of ['menu', 'pause', 'over', 'faces', 'arMenu', 'markerView', 'help']) $('#' + id).classList.toggle('hidden', id !== name);
+  document.body.classList.toggle('in-menu', name === 'menu' || name === 'faces' || name === 'help');
+  if (name === 'menu' || name === 'faces' || name === 'help') hideIntro();
 }
 
 let toastTimer;
@@ -1867,8 +1969,12 @@ function toast(msg) {
 
 function togglePause() {
   if (!G) return;
-  if (G.state === 'playing') { G.state = 'paused'; setScreen('pause'); }
-  else if (G.state === 'paused') { G.state = 'playing'; setScreen(null); }
+  if (G.state === 'playing' || G.state === 'intro') {
+    G.pausedFrom = G.state; G.state = 'paused';
+    $('#pauseGoal').textContent = '🎯 ' + GOAL_TEXT[G.rules.victory];
+    $('#btnEditCur').classList.toggle('hidden', G.L.id === 'builtin-test');
+    setScreen('pause');
+  } else if (G.state === 'paused') { G.state = G.pausedFrom || 'playing'; setScreen(null); }
 }
 
 async function showMenu() {
@@ -1884,6 +1990,7 @@ async function refreshLevelList() {
   try { levels = (await Store.listLevels()).sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
   catch (e) { list.innerHTML = '<div class="empty">No se puede acceder al almacenamiento del navegador.</div>'; return; }
   const rows = [{ id: 'builtin-test', name: 'Nivel de prueba', builtin: true }, ...levels];
+  const records = (await Store.getMeta('records').catch(() => null)) || {};
   list.innerHTML = '';
   for (const L of rows) {
     const row = document.createElement('div');
@@ -1891,7 +1998,8 @@ async function refreshLevelList() {
     const name = document.createElement('span');
     name.textContent = L.name;
     const sub = document.createElement('small');
-    sub.textContent = L.builtin ? 'Integrado' : (L.width ? `${L.width}×${L.height}` : '') + (L.updated ? ' · ' + new Date(L.updated).toLocaleDateString() : '');
+    sub.textContent = (L.builtin ? 'Integrado' : (L.width ? `${L.width}×${L.height}` : '') + (L.updated ? ' · ' + new Date(L.updated).toLocaleDateString() : ''))
+      + (records[L.id] ? ` · 🏆 ${records[L.id].score}` : '');
     name.appendChild(sub);
     row.appendChild(name);
     const btn = (txt, cls, title, fn) => { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.title = title; b.onclick = fn; row.appendChild(b); };
@@ -1929,6 +2037,32 @@ $('#btnRestart').onclick = () => currentLevel && startLevel(currentLevel);
 $('#btnRetry').onclick = () => currentLevel && startLevel(currentLevel);
 $('#btnExportCur').onclick = async () => { try { await exportLevelZip(currentLevel); } catch (e) { toast('Error al exportar: ' + e.message); } };
 $('#btnMenu').onclick = showMenu;
+$('#btnEditCur').onclick = () => { if (currentLevel) location.href = 'editor.html?level=' + encodeURIComponent(currentLevel.id); };
+function syncSoundButtons() {
+  for (const b of ['#btnSound', '#btnSound2']) $(b).textContent = Sfx.muted ? '🔇 Sonido: no' : '🔊 Sonido: sí';
+}
+for (const b of ['#btnSound', '#btnSound2']) $(b).onclick = () => {
+  Sfx.muted = !Sfx.muted;
+  localStorage.setItem('fbMute', Sfx.muted ? '1' : '');
+  syncSoundButtons();
+  if (!Sfx.muted) { Sfx.unlock(); Sfx.coin(); }
+};
+syncSoundButtons();
+// Cómo jugar: objetos y enemigos sacados de los catálogos
+$('#btnHelp').onclick = () => setScreen('help');
+$('#btnHelpBack').onclick = () => setScreen('menu');
+{
+  const DESC = { coin: 'Puntos', gem: 'Muchos puntos', bomb: 'Una bomba más a la vez', fire: 'Explosiones más largas',
+    speed: 'Corres más', kick: 'Empuja las bombas al andar contra ellas', pass: 'Atraviesas los bloques',
+    shield: 'Te protege un rato de llamas y enemigos', life: 'Una vida más', key: 'Abre la salida' };
+  for (const [k, T] of Object.entries(ITEM_TYPES)) {
+    const d = document.createElement('div'); d.textContent = `${T.icon} ${T.name}: ${DESC[k] || ''}`; $('#helpItems').appendChild(d);
+  }
+  const ICON = { wander: '🌀', chaser: '😈', bomber: '🧨' };
+  for (const [k, T] of Object.entries(ENEMY_TYPES)) {
+    const d = document.createElement('div'); d.textContent = `${ICON[k] || '👾'} ${T.name}: ${T.desc}`; $('#helpEnemies').appendChild(d);
+  }
+}
 $('#btnMenu2').onclick = showMenu;
 $('#btnCam').onclick = () => { camMode = camMode === 'follow' ? 'overview' : 'follow'; toast(camMode === 'follow' ? 'Cámara: seguir' : 'Cámara: tablero completo'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G?.state === 'playing') togglePause(); });
@@ -1975,7 +2109,7 @@ function enterARCommon(mode) {
   $('#arPlace').classList.toggle('hidden', mode !== 'xr');
   $('#btnAR').classList.add('hidden');
   $('#btnCam').classList.add('hidden');
-  if (G) { G.state = 'playing'; setScreen(null); }
+  if (G) { G.state = G.pausedFrom === 'intro' ? 'intro' : 'playing'; setScreen(null); }
 }
 
 async function exitAR() {
@@ -2175,7 +2309,7 @@ function setMarkerCamera() {
 /* ---------- Menú AR, marcador y barra de controles ---------- */
 async function showARMenu() {
   if (!G) return;
-  if (G.state === 'playing') G.state = 'paused';
+  if (G.state === 'playing' || G.state === 'intro') { G.pausedFrom = G.state; G.state = 'paused'; }
   setScreen('arMenu');
   const xr = await xrSupported();
   $('#arStartXR').classList.toggle('hidden', !xr);
@@ -2192,7 +2326,7 @@ function showMarkerView() {
 }
 
 $('#btnAR').onclick = showARMenu;
-$('#arBack').onclick = () => { if (G?.state === 'paused') G.state = 'playing'; setScreen(null); };
+$('#arBack').onclick = () => { if (G?.state === 'paused') G.state = G.pausedFrom || 'playing'; setScreen(null); };
 $('#arStartXR').onclick = startXR;
 $('#arStartMarker').onclick = () => startMarker();
 $('#arShowMarker').onclick = showMarkerView;
@@ -2566,6 +2700,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (AR.mode === 'marker') syncSun();
     // En AR el juego espera mientras se coloca el tablero o no se ve el marcador
     const arWait = AR.placing || (AR.mode === 'marker' && !AR.tracking);
+    if (G?.state === 'intro' && !arWait) updateIntro(dt);
     if (G && G.state === 'playing' && !arWait) update(dt);
     if (G?.state === 'preview') updateItems(dt);
     if (!AR.mode) updateCamera(dt);
