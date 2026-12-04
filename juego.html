@@ -63,6 +63,15 @@
     background:#11142a;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
   #toast.show{opacity:1}
   .hidden{display:none!important}
+  /* Realidad aumentada */
+  html.ar,html.ar body{background:transparent!important}
+  #arVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;display:none}
+  html.ar.marker #arVideo{display:block}
+  #arBar{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 60px);display:flex;flex-direction:column;gap:6px;z-index:4}
+  #arHint{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--panel);padding:14px 18px;border-radius:16px;
+    font-weight:800;text-align:center;max-width:82vw;pointer-events:none;z-index:4;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  #markerImg{width:100%;max-width:320px;border-radius:12px;background:#fff;display:block;margin:8px auto}
+  #markerImg:fullscreen{max-width:none;border-radius:0;object-fit:contain;background:#fff}
   /* Personajes */
   .card.wide{max-width:520px}
   .tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:10px 0}
@@ -119,9 +128,19 @@
   <div class="chip hide" id="cPowers"><b id="hPowers"></b></div>
 </div>
 <div class="topbtns">
+  <button class="iconbtn" id="btnAR" title="Realidad aumentada">🕶</button>
   <button class="iconbtn" id="btnCam" title="Cambiar cámara">🎥</button>
   <button class="iconbtn" id="btnPause" title="Pausa">⏸</button>
 </div>
+<video id="arVideo" playsinline muted autoplay></video>
+<div id="arBar" class="hidden">
+  <button class="iconbtn" id="arBigger" title="Más grande">➕</button>
+  <button class="iconbtn" id="arSmaller" title="Más pequeño">➖</button>
+  <button class="iconbtn" id="arRotate" title="Girar 90°">⟳</button>
+  <button class="iconbtn" id="arPlace" title="Recolocar el tablero">📍</button>
+  <button class="iconbtn" id="arExit" title="Salir de la AR">✕</button>
+</div>
+<div id="arHint" class="hidden"></div>
 <div id="joy"><div id="joyBase"><div id="joyKnob"></div></div></div>
 <button id="bombBtn" aria-label="Poner bomba">💣</button>
 
@@ -156,6 +175,28 @@
     <p id="overText"></p>
     <button class="btn" id="btnRetry">Reintentar</button>
     <button class="btn sec" id="btnMenu2">Menú principal</button>
+  </div>
+</div>
+
+<!-- Realidad aumentada -->
+<div class="overlay hidden" id="arMenu">
+  <div class="card">
+    <h1>🕶 Realidad aumentada</h1>
+    <p id="arSupport">Comprobando tu dispositivo…</p>
+    <button class="btn" id="arStartXR">📱 AR sobre el suelo o la mesa</button>
+    <button class="btn" id="arStartMarker">🖼 AR con imagen marcador</button>
+    <button class="btn sec" id="arShowMarker">🖨 Ver / descargar el marcador</button>
+    <button class="btn sec" id="arBack">Volver al juego</button>
+  </div>
+</div>
+<div class="overlay hidden" id="markerView">
+  <div class="card">
+    <h1>🖼 Marcador</h1>
+    <p>Imprímelo (A4 o más grande) o muéstralo en otra pantalla, y déjalo plano sobre la mesa. El tablero aparecerá encima.</p>
+    <img id="markerImg" alt="Imagen marcador para la AR">
+    <button class="btn" id="markerDownload">⬇ Descargar PNG</button>
+    <button class="btn sec" id="markerFull">⛶ Pantalla completa</button>
+    <button class="btn sec" id="markerBack">Volver</button>
   </div>
 </div>
 
@@ -749,6 +790,9 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 let G = null;           // estado de la partida actual
 let currentLevel = null;
 let camMode = innerWidth < innerHeight ? 'follow' : 'overview';
+// Estado de la realidad aumentada (ver sección AR)
+const AR = { mode: null, placing: false, tracking: false, userScale: 1, yaw: 0, yawBase: 0, pos: new THREE.Vector3(),
+             session: null, hitSource: null, anchor: null, controller: null, stream: null, postMatrix: null, saved: null };
 
 const idx = (x, y) => y * G.W + x;
 const tileAt = (x, y) => (x < 0 || y < 0 || x >= G.W || y >= G.H) ? WALL : G.grid[idx(x, y)];
@@ -775,7 +819,7 @@ async function startLevel(raw) {
   const board = new THREE.Group();      // coordenadas de casilla: x → X, y → Z
   board.position.set(-(W - 1) / 2, 0, -(H - 1) / 2);
   root.add(board);
-  scene.add(root);
+  (AR.mode === 'marker' ? AR.anchor : scene).add(root);
 
   G = {
     L, W, H, rules: R, root, board,
@@ -882,11 +926,8 @@ async function startLevel(raw) {
   }
   updateGoal(true);
 
-  /* Sombra del sol ajustada al tablero */
-  const ext = Math.max(W, H) / 2 + 2;
-  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 40 });
-  sun.shadow.camera.updateProjectionMatrix();
-
+  if (AR.mode) applyARTransform();
+  syncSun();
   snapCamera = true;
   G.state = 'playing';
   updateHud(true);
@@ -896,7 +937,7 @@ async function startLevel(raw) {
 
 function disposeGame() {
   if (!G) return;
-  scene.remove(G.root);
+  G.root.parent?.remove(G.root);
   G.disposables?.forEach(d => d.dispose?.());
   G = null;
 }
@@ -1628,9 +1669,27 @@ function updateCamera(dt) {
 }
 
 function resize() {
+  if (renderer.xr.isPresenting) return; // en WebXR el tamaño lo gestiona la sesión
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (AR.mode === 'marker') setMarkerCamera();
+}
+
+// La luz del sol (y su sombra) sigue al tablero: posición, giro y escala
+const SUN_OFFSET = new THREE.Vector3(-5, 14, 7);
+const sunQ = new THREE.Quaternion(), sunS = new THREE.Vector3();
+function syncSun() {
+  if (!G) return;
+  const r = G.root;
+  r.updateWorldMatrix(true, false);
+  r.matrixWorld.decompose(sun.target.position, sunQ, sunS);
+  const s = sunS.x;
+  sun.position.copy(SUN_OFFSET).multiplyScalar(s).applyQuaternion(sunQ).add(sun.target.position);
+  const ext = (Math.max(G.W, G.H) / 2 + 2) * s;
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 0.5 * s, far: 40 * s });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.02 * s;
 }
 addEventListener('resize', resize);
 resize();
@@ -1689,13 +1748,17 @@ addEventListener('blur', () => input.keys.clear());
 
 // Convierte la entrada (pantalla) a dirección en el tablero, relativa a la cámara.
 // Así funcionará igual cuando el tablero esté girado en AR.
-const fwdV = new THREE.Vector3(), qInv = new THREE.Quaternion();
+const fwdV = new THREE.Vector3(), upV = new THREE.Vector3(), qInv = new THREE.Quaternion(), qCam = new THREE.Quaternion();
 function inputToBoard() {
   let ix = input.jx, iy = input.jy;
   const K = input.keys;
   if (K.size) { ix = (K.has('r') ? 1 : 0) - (K.has('l') ? 1 : 0); iy = (K.has('d') ? 1 : 0) - (K.has('u') ? 1 : 0); }
   if (!ix && !iy) return { x: 0, y: 0 };
+  // "Arriba en pantalla" sobre el tablero = proyección de (delante + arriba) de la cámara.
+  // Así funciona tanto mirando en ángulo como desde justo encima (AR con el móvil horizontal).
+  camera.updateMatrixWorld();
   camera.getWorldDirection(fwdV);
+  fwdV.add(upV.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(qCam)));
   G.root.getWorldQuaternion(qInv).invert();
   fwdV.applyQuaternion(qInv); fwdV.y = 0;
   if (fwdV.lengthSq() < 1e-6) fwdV.set(0, 0, -1);
@@ -1776,7 +1839,7 @@ function popup(text) {
 }
 
 function setScreen(name) {
-  for (const id of ['menu', 'pause', 'over', 'faces']) $('#' + id).classList.toggle('hidden', id !== name);
+  for (const id of ['menu', 'pause', 'over', 'faces', 'arMenu', 'markerView']) $('#' + id).classList.toggle('hidden', id !== name);
   document.body.classList.toggle('in-menu', name === 'menu' || name === 'faces');
 }
 
@@ -1794,6 +1857,7 @@ function togglePause() {
 }
 
 async function showMenu() {
+  if (AR.mode) await exitAR();
   if (G && G.state !== 'over') G.state = 'menu';
   setScreen('menu');
   await refreshLevelList();
@@ -1852,6 +1916,280 @@ $('#btnMenu').onclick = showMenu;
 $('#btnMenu2').onclick = showMenu;
 $('#btnCam').onclick = () => { camMode = camMode === 'follow' ? 'overview' : 'follow'; toast(camMode === 'follow' ? 'Cámara: seguir' : 'Cámara: tablero completo'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && G?.state === 'playing') togglePause(); });
+
+/* =====================================================================
+   REALIDAD AUMENTADA
+   - 'xr': WebXR immersive-ar con hit-test (Android/Chrome): el tablero se coloca sobre una superficie
+   - 'marker': cámara + MindAR (iPhone y resto): el tablero aparece sobre una imagen marcador
+   ===================================================================== */
+const MINDAR_URL = 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
+const MARKER_KEY = 'markerTargets_v1'; // caché del marcador compilado (cambiar si cambia el dibujo)
+const arVideo = $('#arVideo');
+
+// Retícula para WebXR
+const reticle = new THREE.Group();
+reticle.matrixAutoUpdate = false;
+reticle.visible = false;
+{
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.09, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.015, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb703 }));
+  reticle.add(ring, dot);
+}
+scene.add(reticle);
+
+const arHint = msg => { const h = $('#arHint'); h.textContent = msg || ''; h.classList.toggle('hidden', !msg); };
+
+// Escala base: tablero de ~60 cm en WebXR; tan ancho como el marcador en modo marcador
+const arBaseScale = () => AR.mode === 'xr' ? 0.6 / (G.W + 0.5) : 1 / (G.W + 0.5);
+
+function applyARTransform() {
+  if (!G || !AR.mode) return;
+  const r = G.root;
+  r.scale.setScalar(arBaseScale() * AR.userScale);
+  if (AR.mode === 'marker') { r.position.set(0, 0, 0); r.rotation.set(Math.PI / 2, AR.yaw, 0); }
+  else { r.position.copy(AR.pos); r.rotation.set(0, AR.yawBase + AR.yaw, 0); r.visible = !AR.placing; }
+  syncSun();
+}
+
+function enterARCommon(mode) {
+  AR.mode = mode; AR.userScale = 1; AR.yaw = 0;
+  document.documentElement.classList.add('ar');
+  document.documentElement.classList.toggle('marker', mode === 'marker');
+  $('#arBar').classList.remove('hidden');
+  $('#arPlace').classList.toggle('hidden', mode !== 'xr');
+  $('#btnAR').classList.add('hidden');
+  $('#btnCam').classList.add('hidden');
+  if (G) { G.state = 'playing'; setScreen(null); }
+}
+
+async function exitAR() {
+  if (!AR.mode) return;
+  const mode = AR.mode;
+  AR.mode = null;
+  if (mode === 'xr') {
+    AR.hitSource?.cancel?.(); AR.hitSource = null;
+    const s = AR.session; AR.session = null;
+    if (s) await s.end().catch(() => {});
+    renderer.xr.enabled = false;
+    reticle.visible = false;
+  } else {
+    AR.controller?.stopProcessVideo();
+    AR.controller?.dispose?.();
+    AR.controller = null;
+    AR.stream?.getTracks().forEach(t => t.stop()); AR.stream = null;
+    arVideo.srcObject = null;
+    if (G) scene.add(G.root);
+    if (AR.anchor) scene.remove(AR.anchor);
+    AR.anchor = null;
+    if (AR.saved) { Object.assign(camera, AR.saved); AR.saved = null; }
+  }
+  if (G) { const r = G.root; r.position.set(0, 0, 0); r.rotation.set(0, 0, 0); r.scale.setScalar(1); r.visible = true; }
+  AR.placing = AR.tracking = false;
+  document.documentElement.classList.remove('ar', 'marker');
+  $('#arBar').classList.add('hidden');
+  $('#btnAR').classList.remove('hidden');
+  $('#btnCam').classList.remove('hidden');
+  arHint(null);
+  resize();
+  syncSun();
+  snapCamera = true;
+}
+
+/* ---------- WebXR (Android) ---------- */
+const xrSupported = async () => !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+
+async function startXR() {
+  if (!(await xrSupported())) { toast('Este dispositivo no admite AR sobre superficies. Prueba el modo con marcador.'); return; }
+  let session;
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: document.body } });
+  } catch (e) { toast('No se pudo iniciar la AR: ' + e.message); return; }
+  enterARCommon('xr');
+  AR.session = session;
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer = await session.requestReferenceSpace('viewer');
+  AR.hitSource = await session.requestHitTestSource({ space: viewer });
+  session.addEventListener('select', () => { if (AR.placing && reticle.visible) placeXR(); });
+  session.addEventListener('end', exitAR);
+  if (!session.domOverlayState) toast('Tu navegador no muestra los controles en AR: toca la pantalla para poner bombas.');
+  startPlacingXR();
+}
+function startPlacingXR() {
+  AR.placing = true;
+  if (G) G.root.visible = false;
+  arHint('Apunta al suelo o a una mesa y toca la pantalla para colocar el tablero');
+}
+function updateXRHitTest(frame) {
+  if (!AR.placing || !AR.hitSource) { reticle.visible = false; return; }
+  const hits = frame.getHitTestResults(AR.hitSource);
+  const pose = hits.length && hits[0].getPose(renderer.xr.getReferenceSpace());
+  reticle.visible = !!pose;
+  if (pose) reticle.matrix.fromArray(pose.transform.matrix);
+}
+function placeXR() {
+  AR.pos.setFromMatrixPosition(reticle.matrix);
+  // Orientar el tablero hacia el jugador
+  const cam = new THREE.Vector3().setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
+  AR.yawBase = Math.atan2(cam.x - AR.pos.x, cam.z - AR.pos.z);
+  AR.yaw = 0;
+  AR.placing = false;
+  reticle.visible = false;
+  arHint(null);
+  applyARTransform();
+}
+
+/* ---------- Modo marcador (iPhone y cualquier navegador con cámara) ---------- */
+// Dibujo determinista (sin texto ni emojis, que cambian entre dispositivos) con muchos detalles para el seguimiento
+function drawMarker(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  x.scale(size / 1000, size / 1000);
+  const rng = mulberry32(20261204);
+  const COLORS = ['#e63946', '#1d3557', '#ffb703', '#2a9d8f', '#9d4edd', '#f77f00', '#06d6a0', '#118ab2', '#222222', '#ef476f'];
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1000, 1000);
+  for (let i = 0; i < 230; i++) {
+    const cx = 60 + rng() * 880, cy = 60 + rng() * 880, r = 10 + Math.pow(rng(), 2) * 70, a = rng() * Math.PI * 2;
+    x.fillStyle = COLORS[(rng() * COLORS.length) | 0];
+    x.strokeStyle = '#111'; x.lineWidth = 3 + rng() * 4;
+    x.beginPath();
+    const kind = (rng() * 4) | 0;
+    if (kind === 0) x.arc(cx, cy, r, 0, Math.PI * 2);
+    else {
+      const n = kind === 1 ? 3 : kind === 2 ? 4 : 5 + ((rng() * 3) | 0);
+      for (let k = 0; k < n; k++) {
+        const ang = a + k * Math.PI * 2 / n, rr = r * (0.6 + rng() * 0.6);
+        x.lineTo(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr);
+      }
+      x.closePath();
+    }
+    x.fill(); x.stroke();
+  }
+  // Marco grueso y esquina marcada (indica cuál es "arriba")
+  x.lineWidth = 36; x.strokeStyle = '#111'; x.strokeRect(18, 18, 964, 964);
+  x.fillStyle = '#111'; x.fillRect(0, 0, 130, 130);
+  x.fillStyle = '#ffb703'; x.beginPath(); x.arc(65, 65, 38, 0, Math.PI * 2); x.fill();
+  return c;
+}
+
+async function getMarkerTargets(Compiler, onProgress) {
+  const cached = await Store.getMeta(MARKER_KEY).catch(() => null);
+  if (cached) return cached;
+  const compiler = new Compiler();
+  await compiler.compileImageTargets([drawMarker(640)], onProgress);
+  const data = compiler.exportData();
+  await Store.setMeta(MARKER_KEY, data).catch(() => {});
+  return data;
+}
+
+// source: <video> de la cámara (por defecto) o un <canvas> (pruebas)
+async function startMarker(source = null) {
+  enterARCommon('marker');
+  AR.tracking = false;
+  arHint('Abriendo la cámara…');
+  try {
+    if (!source) {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('el navegador no permite usar la cámara (hace falta HTTPS)');
+      AR.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+      arVideo.srcObject = AR.stream;
+      await new Promise(res => arVideo.readyState >= 1 ? res() : arVideo.addEventListener('loadedmetadata', res, { once: true }));
+      await arVideo.play().catch(() => {});
+      source = arVideo;
+    }
+    arHint('Cargando el detector de imágenes…');
+    const { Controller, Compiler } = await import(MINDAR_URL);
+    if (AR.mode !== 'marker') return;
+    const targets = await getMarkerTargets(Compiler, p => arHint(`Preparando el marcador (solo la primera vez)… ${Math.round(p)}%`));
+    if (AR.mode !== 'marker') return;
+    const iw = source.videoWidth || source.width, ih = source.videoHeight || source.height;
+    AR.controller = new Controller({ inputWidth: iw, inputHeight: ih, maxTrack: 1, onUpdate: onMarkerUpdate });
+    const { dimensions } = AR.controller.addImageTargetsFromBuffer(targets);
+    const [mw, mh] = dimensions[0];
+    // Origen en el centro del marcador; 1 unidad = ancho del marcador
+    AR.postMatrix = new THREE.Matrix4().compose(new THREE.Vector3(mw / 2, mw / 2 + (mh - mw) / 2, 0),
+      new THREE.Quaternion(), new THREE.Vector3(mw, mw, mw));
+    AR.anchor = new THREE.Group();
+    AR.anchor.matrixAutoUpdate = false;
+    AR.anchor.visible = false;
+    scene.add(AR.anchor);
+    if (G) AR.anchor.add(G.root);
+    AR.saved = { fov: camera.fov, near: camera.near, far: camera.far };
+    camera.position.set(0, 0, 0); camera.quaternion.identity();
+    setMarkerCamera();
+    applyARTransform();
+    AR.controller.dummyRun(source);
+    AR.controller.processVideo(source);
+    arHint('Apunta la cámara al marcador');
+  } catch (e) {
+    console.warn('AR marcador:', e);
+    toast('No se pudo iniciar la AR: ' + (e.message || e.name || e));
+    exitAR();
+  }
+}
+
+function onMarkerUpdate(data) {
+  if (data.type !== 'updateMatrix' || !AR.anchor) return;
+  const wm = data.worldMatrix;
+  if (wm) { AR.anchor.matrix.fromArray(wm).multiply(AR.postMatrix); AR.anchor.matrixWorldNeedsUpdate = true; }
+  AR.anchor.visible = !!wm;
+  if (!!wm !== AR.tracking) {
+    AR.tracking = !!wm;
+    arHint(AR.tracking ? null : 'Apunta la cámara al marcador · el juego está en pausa');
+  }
+}
+
+// Cámara de three ajustada a la proyección de MindAR, con el vídeo a pantalla completa ("cover")
+function setMarkerCamera() {
+  const C = AR.controller;
+  if (!C) return;
+  const proj = C.getProjectionMatrix();
+  const cw = innerWidth, ch = innerHeight;
+  const dispH = C.inputHeight * Math.max(cw / C.inputWidth, ch / C.inputHeight);
+  camera.fov = 2 * Math.atan((1 / proj[5]) * (ch / dispH)) * 180 / Math.PI;
+  camera.near = proj[14] / (proj[10] - 1.0);
+  camera.far = proj[14] / (proj[10] + 1.0);
+  camera.aspect = cw / ch;
+  camera.updateProjectionMatrix();
+}
+
+/* ---------- Menú AR, marcador y barra de controles ---------- */
+async function showARMenu() {
+  if (!G) return;
+  if (G.state === 'playing') G.state = 'paused';
+  setScreen('arMenu');
+  const xr = await xrSupported();
+  $('#arStartXR').classList.toggle('hidden', !xr);
+  $('#arSupport').textContent = !window.isSecureContext
+    ? '⚠️ La AR y la cámara necesitan que el juego se abra por HTTPS (o en localhost).'
+    : xr ? 'Tu dispositivo admite AR sobre superficies. También puedes usar la imagen marcador.'
+         : 'Este navegador no admite AR sobre superficies (por ejemplo, en iPhone): usa la imagen marcador.';
+}
+function showMarkerView() {
+  const url = drawMarker(1600).toDataURL('image/png');
+  $('#markerImg').src = url;
+  $('#markerDownload').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = 'frikibomber-marcador.png'; a.click(); };
+  setScreen('markerView');
+}
+
+$('#btnAR').onclick = showARMenu;
+$('#arBack').onclick = () => { if (G?.state === 'paused') G.state = 'playing'; setScreen(null); };
+$('#arStartXR').onclick = startXR;
+$('#arStartMarker').onclick = () => startMarker();
+$('#arShowMarker').onclick = showMarkerView;
+$('#markerBack').onclick = () => setScreen('arMenu');
+$('#markerFull').onclick = () => $('#markerImg').requestFullscreen?.().catch(() => toast('Pantalla completa no disponible'));
+$('#arBigger').onclick = () => { AR.userScale = Math.min(4, AR.userScale * 1.25); applyARTransform(); };
+$('#arSmaller').onclick = () => { AR.userScale = Math.max(0.25, AR.userScale / 1.25); applyARTransform(); };
+$('#arRotate').onclick = () => { AR.yaw -= Math.PI / 2; applyARTransform(); };
+$('#arPlace').onclick = startPlacingXR;
+$('#arExit').onclick = exitAR;
+// Que los toques en los controles no cuenten como "toque en la escena" de WebXR
+for (const el of ['#joy', '#bombBtn', '#arBar', '.topbtns', '.overlay'])
+  document.querySelectorAll(el).forEach(n => n.addEventListener('beforexrselect', e => e.preventDefault()));
 
 /* =====================================================================
    PERSONAJES: creador de caras (foto/cámara → quitar fondo → encuadre)
@@ -2204,12 +2542,16 @@ $('#whoColor').oninput = async e => {
    ===================================================================== */
 const clock = new THREE.Clock();
 let loopErrors = 0;
-renderer.setAnimationLoop(() => {
+renderer.setAnimationLoop((time, frame) => {
   const dt = Math.min(0.05, clock.getDelta());
   // Un error en un fotograma no debe parar el bucle (Three.js no vuelve a programarlo si se lanza)
   try {
-    if (G && G.state === 'playing') update(dt);
-    updateCamera(dt);
+    if (AR.mode === 'xr' && frame) updateXRHitTest(frame);
+    if (AR.mode === 'marker') syncSun();
+    // En AR el juego espera mientras se coloca el tablero o no se ve el marcador
+    const arWait = AR.placing || (AR.mode === 'marker' && !AR.tracking);
+    if (G && G.state === 'playing' && !arWait) update(dt);
+    if (!AR.mode) updateCamera(dt);
   } catch (e) { if (loopErrors++ < 5) console.error('Error en el bucle del juego:', e); }
   renderer.render(scene, camera);
 });
@@ -2223,7 +2565,8 @@ renderer.setAnimationLoop(() => {
 })();
 
 // Para depurar desde la consola
-window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile, ITEM_TYPES, ENEMY_TYPES, VICTORY_MODES };
+window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile, ITEM_TYPES, ENEMY_TYPES, VICTORY_MODES,
+  AR, startMarker, exitAR, drawMarker, camera, renderer };
 </script>
 </body>
 </html>
