@@ -17,18 +17,26 @@ python -m http.server 8765
 Abre <http://localhost:8765/juego.html> (o `editor.html`).
 También está publicado en <https://skymaker.github.io/FrikimalismoGAME/juego.html>. Para jugar en el móvil (y para la AR) hace falta servirlo por HTTPS.
 
-Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC (Esc pausa). En el menú está «Cómo jugar».
+Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (Esc pausa). En el menú está «Cómo jugar».
 
 ## Estado
 
-1. ✅ Datos: formato de nivel, IndexedDB, exportar/importar `.zip`
-2. ✅ Motor 3D: tablero, bombas, explosiones en cadena, movimiento, controles
-3. ✅ Items y power-ups, llave y puerta de salida (skins por imagen o `.glb`)
-4. ✅ Enemigos configurables (vagabundo, perseguidor, bombardero)
-5. ✅ Caras desde foto o cámara (quitar fondo con MediaPipe + encuadre)
-6. ✅ AR: WebXR sobre superficies (Android) e imagen marcador con MindAR (iPhone y resto)
-7. ✅ Editor de niveles
-8. ✅ Nivel de prueba diseñado a mano y pulido: presentación con el objetivo, récords por nivel, resumen al acabar, sonido sí/no y pantalla «Cómo jugar»
+Todas las fases están hechas:
+
+
+1. Datos: formato de nivel, IndexedDB, exportar/importar `.zip`
+2. Motor 3D: tablero, bombas, explosiones en cadena, movimiento, controles
+3. Items y power-ups, llave y puerta de salida (skins por imagen o `.glb`)
+4. Enemigos configurables (vagabundo, perseguidor, bombardero)
+5. Caras desde foto o cámara (quitar fondo con MediaPipe + encuadre)
+6. AR: WebXR sobre superficies (Android) e imagen marcador con MindAR (iPhone y resto)
+7. Editor de niveles
+8. Nivel de prueba diseñado a mano y pulido: presentación con el objetivo, récords por nivel, resumen al acabar, sonido sí/no y pantalla «Cómo jugar»
+
+## Mejoras
+
+- Al morir se pierden todas las mejoras (bombas, alcance, velocidad, patada y atravesar). Cada nivel puede desactivarlo en Reglas.
+- Opción «Mejoras: aleatorias en cada partida» en el menú y en la pausa: reparte las mismas mejoras del nivel en bloques al azar cada vez que se juega.
 
 ## Personajes
 
@@ -46,4 +54,5 @@ Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC (Esc p
 - **Aspecto** y **Assets**: caras, colores y texturas o modelos `.glb` propios del nivel.
 - **Probar** guarda el nivel y lo abre en `juego.html?level=<id>`. Deshacer/rehacer con Ctrl+Z / Ctrl+Y y guardar con Ctrl+S.
 - La vista 3D es `juego.html?preview=1` dentro de un iframe (mismo motor que el juego).
+- Los iconos son SVG propios (sin emojis), definidos en el objeto `ICONS` de la capa de datos.
 - La capa de datos (formato de nivel, IndexedDB, `.zip`) está copiada en los dos archivos: si cambia, hay que mantenerlas iguales.
