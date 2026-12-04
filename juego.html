@@ -105,6 +105,15 @@
   /* Vista previa embebida en el editor (juego.html?preview=1) */
   body.preview .hud,body.preview .topbtns,body.preview #joy,body.preview #bombBtn,body.preview .overlay,body.preview #toast{display:none!important}
   body.preview #c{cursor:grab}
+  .card h1.logo span{font-weight:900;letter-spacing:2px;background:repeating-linear-gradient(180deg,#ff3fd0 0 5px,#ffd6f5 5px 7px);
+    -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #5c0a4a)}
+  /* Estilo de cara y traje (Personajes) */
+  .styleRow{display:flex;align-items:center;gap:8px;margin:8px 0;text-align:left;font-size:14px}
+  .styleRow>span{width:44px;opacity:.8}
+  .seg{flex:1;display:flex;gap:4px;flex-wrap:wrap}
+  .seg button{flex:1;border:0;border-radius:10px;padding:7px 6px;background:#3a4478;color:#fff;font-weight:700;cursor:pointer;font-size:13px;white-space:nowrap}
+  .seg button.on{background:var(--accent);color:#1d1d1d}
+  #styleHint{display:block;font-size:12px;opacity:.7;margin:-2px 0 4px;text-align:left}
   /* Presentación del nivel */
   #intro{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;
     background:var(--panel);padding:18px 26px;border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.4);max-width:88vw;animation:introIn .35s ease-out}
@@ -169,8 +178,8 @@
 <!-- Menú principal -->
 <div class="overlay" id="menu">
   <div class="card">
-    <h1>💣 Frikibomber</h1>
-    <p>Bomberman en 3D · también en realidad aumentada</p>
+    <h1 class="logo">💣 <span>FRIKIBOMBER</span></h1>
+    <p>Bomberman en 3D y en AR · <i>«Si no funciona, no lo toques»</i></p>
     <button class="btn" id="btnPlayTest">▶ Jugar nivel de prueba</button>
     <button class="btn sec" id="btnHelp">❓ Cómo jugar</button>
     <button class="btn sec" id="btnFaces">🙂 Personajes y caras</button>
@@ -267,6 +276,9 @@
         <button class="btn sec small" id="btnFaceReset">Quitar cara</button>
       </div>
     </div>
+    <div class="styleRow"><span>Cara</span><div class="seg" id="faceStyleSeg"></div></div>
+    <small id="styleHint"></small>
+    <div class="styleRow" id="costumeRow"><span>Traje</span><div class="seg" id="costumeSeg"></div></div>
     <h2>Nueva cara</h2>
     <div class="row2">
       <button class="btn" id="btnFaceCam">📷 Cámara</button>
@@ -324,8 +336,8 @@ const uid = (p = 'id') => p + '_' + Math.random().toString(36).slice(2, 10) + Da
     exit:    {x, y} | null,       //                                          (fase 3)
     rules:   {timeLimit, lives, bombTimer, flameTime, startBombs, startRange, startSpeed, victory},
     skins: {                      // referencias a assets: cadenas "asset_xxx"
-      player:  {face, color},
-      enemies: {wander:{face,color,speed,hp}, ...},
+      player:  {face, color, faceStyle, costume},
+      enemies: {wander:{face,color,faceStyle,speed,hp}, ...},
       items:   {bomb:asset, ...},
       blocks:  {wall, crate, floor}
     }
@@ -340,8 +352,8 @@ const DEFAULT_RULES = {
 
 /* Catálogo de items. 'burns': la llama lo destruye si está al descubierto */
 const ITEM_TYPES = {
-  coin:   { name: 'Moneda',            icon: '🪙', color: '#ffd166', points: 100, burns: false },
-  gem:    { name: 'Gema',              icon: '💎', color: '#4cc9f0', points: 500, burns: false },
+  coin:   { name: 'MX Dollar',         icon: '💵', color: '#8ac926', points: 100, burns: false },
+  gem:    { name: 'Disco de oro',      icon: '📀', color: '#ffd166', points: 500, burns: false },
   bomb:   { name: '+1 bomba',          icon: '💣', color: '#3a86ff', points: 50,  burns: true },
   fire:   { name: '+1 alcance',        icon: '🔥', color: '#ff6b35', points: 50,  burns: true },
   speed:  { name: 'Velocidad',         icon: '👟', color: '#06d6a0', points: 50,  burns: true },
@@ -353,11 +365,16 @@ const ITEM_TYPES = {
 };
 /* Catálogo de enemigos. Cada nivel puede sobrescribir por tipo: skins.enemies[tipo] = {face, color, speed, hp, points} */
 const ENEMY_TYPES = {
-  wander: { name: 'Vagabundo',   desc: 'Deambula al azar',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
-  chaser: { name: 'Perseguidor', desc: 'Te persigue y esquiva las bombas',   color: '#9d4edd', speed: 2.3, hp: 1, points: 200 },
-  bomber: { name: 'Bombardero',  desc: 'Pone bombas cuando te tiene a tiro', color: '#2a9d8f', speed: 2.1, hp: 2, points: 300 },
+  wander: { name: 'Opinólogo', icon: '🗣️', desc: 'Deambula opinando sin saber',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
+  chaser: { name: 'Spoiler',   icon: '🎬', desc: 'Te persigue para contarte el final (y esquiva las bombas)', color: '#d61f8c', speed: 2.3, hp: 1, points: 200 },
+  bomber: { name: 'Troll',     icon: '👹', desc: 'Suelta bombas cuando te tiene a tiro',          color: '#2a9d8f', speed: 2.1, hp: 2, points: 300 },
 };
 const PLAYER_COLOR = '#ffb703';
+/* Estilo de la cara: 'card' = tarjeta enmarcada sobre los hombros · 'cutout' = recortada, grande y delante del cuerpo
+   Trajes del jugador: 'basic' · 'hero' (capa y emblema) · 'radio' (micrófono y chapa FM) */
+const FACE_STYLES = { card: '🃏 Tarjeta', cutout: '✂️ Recortada' };
+const COSTUMES = { basic: 'Básico', hero: '🦸 Superhéroe', radio: '🎙️ Locutor' };
+const DEFAULT_COSTUME = 'hero';
 
 /* Perfil de personajes (caras/colores elegidos en la pantalla Personajes), en IndexedDB → meta 'characters'
    { player: {face, color}, enemies: { wander: {face, color}, ... } } */
@@ -717,6 +734,30 @@ function drawFaceCard(x, img, color, style = 'player') {
   }
 }
 
+/* Cara recortada: sólo la imagen (con el fondo quitado) y un borde de pegatina blanco y negro, estilo cómic */
+function drawCutout(x, img, S = 256) {
+  if (!img) return;
+  const pad = S * 0.07, k = Math.min((S - 2 * pad) / img.width, (S - 2 * pad) / img.height);
+  const w = img.width * k, h = img.height * k, X = (S - w) / 2, Y = (S - h) / 2;
+  const sil = color => {
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d');
+    g.drawImage(img, X, Y, w, h);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, S, S);
+    return c;
+  };
+  const ring = (c, r) => { for (let a = 0; a < 16; a++) x.drawImage(c, Math.cos(a * Math.PI / 8) * r, Math.sin(a * Math.PI / 8) * r); };
+  ring(sil('#1d1d2e'), S * 0.035);
+  ring(sil('#ffffff'), S * 0.022);
+  x.drawImage(img, X, Y, w, h);
+}
+const makeCutoutTexture = img => canvasTex(256, 256, x => drawCutout(x, img));
+// Cara de un personaje según su estilo (sin imagen, la recortada no tiene sentido: se usa la tarjeta)
+function makeFace(img, color, kind, style) {
+  const cutout = style === 'cutout' && !!img;
+  return { tex: cutout ? makeCutoutTexture(img) : makeFaceTexture(img, color, kind), cutout };
+}
+
 /* ---------- Aspecto de items y salida ---------- */
 GEO.tokenFront = new THREE.CircleGeometry(0.27, 28).translate(0, 0, 0.035);
 GEO.tokenBack = new THREE.CircleGeometry(0.27, 28).rotateY(Math.PI).translate(0, 0, -0.035);
@@ -978,16 +1019,17 @@ async function startLevel(raw, opts = {}) {
 
   /* Jugador */
   const color = SK.player.color || PLAYER_COLOR;
-  const faceTex = makeFaceTexture(faceImg, color);
-  G.disposables.push(faceTex);
-  G.player = makePlayer(L.player.x, L.player.y, color, faceTex);
+  const face = makeFace(faceImg, color, 'player', SK.player.faceStyle);
+  G.disposables.push(face.tex);
+  G.player = makePlayer(L.player.x, L.player.y, color, face, SK.player.costume || DEFAULT_COSTUME);
   board.add(G.player.mesh);
 
   /* Enemigos: una textura de cara por tipo */
   const enemyFaces = {};
   enemyTypes.forEach((t, n) => {
-    enemyFaces[t] = makeFaceTexture(enemyImgs[n], enemyConfig(LS, t).color, t);
-    G.disposables.push(enemyFaces[t]);
+    const cfg = enemyConfig(LS, t);
+    enemyFaces[t] = makeFace(enemyImgs[n], cfg.color, t, cfg.faceStyle);
+    G.disposables.push(enemyFaces[t].tex);
   });
   for (const e of L.enemies) {
     const en = makeEnemy(e, enemyConfig(LS, e.type), enemyFaces[e.type]);
@@ -1029,7 +1071,24 @@ GEO.antenna = new THREE.CylinderGeometry(0.015, 0.015, 0.22, 4).translate(0, 0.1
 GEO.antennaTip = new THREE.IcosahedronGeometry(0.05, 0);
 MAT.dark = new THREE.MeshStandardMaterial({ color: 0x2b2d42, flatShading: true, roughness: .7 });
 
-function makeCharacterMesh(color, faceTex, kind = 'player') {
+GEO.cape = new THREE.PlaneGeometry(0.44, 0.5, 1, 3).translate(0, -0.25, 0);
+GEO.emblem = new THREE.CircleGeometry(0.085, 20);
+GEO.micStick = new THREE.CylinderGeometry(0.018, 0.022, 0.16, 6);
+GEO.micHead = new THREE.IcosahedronGeometry(0.05, 1);
+MAT.cape = new THREE.MeshStandardMaterial({ color: 0xd61f8c, roughness: .6, side: THREE.DoubleSide, flatShading: true });
+MAT.mic = new THREE.MeshStandardMaterial({ color: 0x3d3d55, roughness: .3, metalness: .6, flatShading: true });
+const EMBLEM = {}; // texturas de chapa del pecho (compartidas)
+function emblemMat(kind) {
+  return EMBLEM[kind] ??= new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, x => {
+    x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fillStyle = kind === 'radio' ? '#d61f8c' : '#fff'; x.fill();
+    x.lineWidth = 9; x.strokeStyle = kind === 'radio' ? '#fff' : '#d61f8c'; x.beginPath(); x.arc(64, 64, 56, 0, 7); x.stroke();
+    x.fillStyle = kind === 'radio' ? '#fff' : '#1d1d2e'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = kind === 'radio' ? '900 50px system-ui,sans-serif' : '900 76px system-ui,sans-serif';
+    x.fillText(kind === 'radio' ? 'FM' : 'F', 64, 68);
+  }) });
+}
+
+function makeCharacterMesh(color, faceTex, kind = 'player', opts = {}) {
   const g = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: .55 });
   const body = new THREE.Mesh(GEO.body, skin);
@@ -1059,16 +1118,39 @@ function makeCharacterMesh(color, faceTex, kind = 'player') {
     body.add(pack, fuse);
   }
 
-  // Tarjeta de cara: un Sprite siempre mira a la cámara (también en AR)
+  // Traje (jugador): capa + emblema de superhéroe, o micrófono + chapa FM de locutor
+  let cape = null;
+  if (opts.costume === 'hero') {
+    cape = new THREE.Mesh(GEO.cape, MAT.cape);
+    cape.position.set(0, 0.24, -0.19); cape.rotation.x = 0.2; cape.castShadow = true;
+    body.add(cape);
+  }
+  if (opts.costume === 'hero' || opts.costume === 'radio') {
+    const em = new THREE.Mesh(GEO.emblem, emblemMat(opts.costume));
+    em.position.set(0, 0.06, 0.205);
+    body.add(em);
+  }
+  if (opts.costume === 'radio') {
+    const stick = new THREE.Mesh(GEO.micStick, MAT.mic), head = new THREE.Mesh(GEO.micHead, MAT.mic);
+    stick.position.set(0, -0.2, 0.06); stick.rotation.x = 1.2;
+    head.position.set(0, 0.09, 0); stick.add(head);
+    stick.castShadow = true;
+    armR.add(stick);
+  }
+
+  // Cara: un Sprite siempre mira a la cámara (también en AR).
+  // 'card' = tarjeta sobre los hombros · 'cutout' = imagen recortada, más grande y delante del cuerpo
   const cardMat = new THREE.SpriteMaterial({ map: faceTex });
   const card = new THREE.Sprite(cardMat);
-  card.center.set(0.5, 0.04);
-  const cs = kind === 'player' ? 0.64 : 0.58;
+  const cutout = !!opts.cutout;
+  card.center.set(0.5, cutout ? 0.5 : 0.04);
+  const cs = cutout ? 0.8 : kind === 'player' ? 0.64 : 0.58;
   card.scale.set(cs, cs, 1);
-  card.position.y = 0.74;
+  card.position.y = cutout ? 0.8 : 0.74;
+  card.userData = { baseY: card.position.y, cutout };
   g.add(card);
 
-  g.userData.parts = { body, legL, legR, armL, armR, card };
+  g.userData.parts = { body, legL, legR, armL, armR, card, cape };
   G.disposables.push(skin, cardMat);
   return g;
 }
@@ -1082,9 +1164,21 @@ function animateCharacter(ent, dt) {
   parts.armL.rotation.x = -swing * 0.8; parts.armR.rotation.x = swing * 0.8;
   const bob = ent.moving ? Math.abs(Math.sin(ent.anim)) * 0.04 : Math.sin(performance.now() / 400 + ent.startX) * 0.008;
   parts.body.position.y = 0.5 + bob;
-  parts.card.position.y = 0.74 + bob;
+  if (parts.cape) parts.cape.rotation.x = ent.moving ? 0.65 + Math.sin(ent.anim * 2) * 0.1 : 0.2 + Math.sin(performance.now() / 700) * 0.04;
   ent.mesh.position.set(ent.x, 0, ent.y);
   ent.mesh.rotation.y = ent.angle;
+  placeCard(ent.mesh, bob);
+}
+// La cara recortada se adelanta hacia la cámara para quedar delante del cuerpo (y por encima si se mira desde arriba)
+const camLocal = new THREE.Vector3();
+function placeCard(mesh, bob = 0) {
+  const card = mesh.userData.parts.card, u = card.userData;
+  if (!u.cutout) { card.position.set(0, u.baseY + bob, 0); return; }
+  mesh.updateWorldMatrix(true, false);
+  mesh.worldToLocal(camera.getWorldPosition(camLocal));
+  camLocal.y -= u.baseY;
+  camLocal.normalize();
+  card.position.set(camLocal.x * 0.3, u.baseY + bob + Math.max(0, camLocal.y) * 0.25, camLocal.z * 0.3);
 }
 function turnTowards(ent, fx, fy, dt) {
   const target = Math.atan2(fx, fy);
@@ -1092,9 +1186,9 @@ function turnTowards(ent, fx, fy, dt) {
   ent.angle += d * Math.min(1, dt * 16);
 }
 
-function makePlayer(x, y, color, faceTex) {
+function makePlayer(x, y, color, face, costume) {
   const R = G.rules;
-  const g = makeCharacterMesh(color, faceTex, 'player');
+  const g = makeCharacterMesh(color, face.tex, 'player', { cutout: face.cutout, costume });
   // Burbuja del escudo
   const bubble = new THREE.Mesh(GEO.bubble, MAT.bubble);
   bubble.position.y = 0.6; bubble.scale.set(1, 1.25, 1); bubble.visible = false;
@@ -1340,8 +1434,8 @@ function respawnPlayer() {
 }
 
 /* ---------- Enemigos ---------- */
-function makeEnemy(e, cfg, faceTex) {
-  const mesh = makeCharacterMesh(cfg.color, faceTex, e.type);
+function makeEnemy(e, cfg, face) {
+  const mesh = makeCharacterMesh(cfg.color, face.tex, e.type, { cutout: face.cutout });
   mesh.position.set(e.x, 0, e.y);
   return {
     type: e.type, cfg, mesh, x: e.x, y: e.y, cx: e.x, cy: e.y, tx: null, ty: null, dir: [0, 0],
@@ -2058,9 +2152,8 @@ $('#btnHelpBack').onclick = () => setScreen('menu');
   for (const [k, T] of Object.entries(ITEM_TYPES)) {
     const d = document.createElement('div'); d.textContent = `${T.icon} ${T.name}: ${DESC[k] || ''}`; $('#helpItems').appendChild(d);
   }
-  const ICON = { wander: '🌀', chaser: '😈', bomber: '🧨' };
   for (const [k, T] of Object.entries(ENEMY_TYPES)) {
-    const d = document.createElement('div'); d.textContent = `${ICON[k] || '👾'} ${T.name}: ${T.desc}`; $('#helpEnemies').appendChild(d);
+    const d = document.createElement('div'); d.textContent = `${T.icon} ${T.name}: ${T.desc}`; $('#helpEnemies').appendChild(d);
   }
 }
 $('#btnMenu2').onclick = showMenu;
@@ -2384,13 +2477,42 @@ async function selectTarget(t) {
   $('#whoName').textContent = FACE_TARGETS[t].name;
   $('#whoDesc').textContent = FACE_TARGETS[t].desc;
   $('#whoColor').value = slotColor(t);
+  $('#costumeRow').classList.toggle('hidden', t !== 'player');
   await updatePreview();
   refreshGallery();
+}
+// Botones de estilo de cara y traje
+function segButtons(sel, options, current, onpick) {
+  const box = $(sel); box.innerHTML = '';
+  for (const [v, label] of Object.entries(options)) {
+    const b = document.createElement('button');
+    b.textContent = label; b.classList.toggle('on', v === current);
+    b.onclick = async () => { await onpick(v); };
+    box.appendChild(b);
+  }
+}
+function refreshStyleButtons() {
+  const slot = faceSlot();
+  segButtons('#faceStyleSeg', FACE_STYLES, slot.faceStyle || 'card', async v => {
+    faceSlot(FS.target, true).faceStyle = v; await saveProfile(FS.profile); updatePreview();
+  });
+  segButtons('#costumeSeg', COSTUMES, slot.costume || DEFAULT_COSTUME, async v => {
+    FS.profile.player.costume = v; await saveProfile(FS.profile); updatePreview();
+  });
 }
 
 async function updatePreview() {
   const img = await loadAssetImage(faceSlot().face);
-  drawFaceCard($('#cardPreview').getContext('2d'), img, slotColor(), FS.target);
+  const x = $('#cardPreview').getContext('2d'), cut = faceSlot().faceStyle === 'cutout';
+  if (cut && img) {
+    x.clearRect(0, 0, 256, 256);
+    x.beginPath(); x.arc(128, 128, 120, 0, 7); x.fillStyle = slotColor(); x.globalAlpha = .45; x.fill(); x.globalAlpha = 1;
+    drawCutout(x, img);
+  } else drawFaceCard(x, img, slotColor(), FS.target);
+  $('#styleHint').textContent = !cut ? 'La cara va en una tarjeta sobre los hombros.'
+    : img ? 'La cara va recortada, grande y delante del cuerpo. Queda mejor con «Quitar fondo».'
+          : 'Elige o crea una cara: sin imagen se usa la tarjeta.';
+  refreshStyleButtons();
   $('#btnFaceReset').disabled = !faceSlot().face;
   if (FS.cut) renderStage();
 }
@@ -2702,7 +2824,7 @@ renderer.setAnimationLoop((time, frame) => {
     const arWait = AR.placing || (AR.mode === 'marker' && !AR.tracking);
     if (G?.state === 'intro' && !arWait) updateIntro(dt);
     if (G && G.state === 'playing' && !arWait) update(dt);
-    if (G?.state === 'preview') updateItems(dt);
+    if (G?.state === 'preview') { updateItems(dt); [G.player, ...G.enemies].forEach(e => placeCard(e.mesh)); }
     if (!AR.mode) updateCamera(dt);
   } catch (e) { lastLoopError = e; if (loopErrors++ < 5) console.error('Error en el bucle del juego:', e); }
   renderer.render(scene, camera);

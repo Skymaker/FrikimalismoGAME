@@ -30,6 +30,13 @@ Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC (Esc p
 7. ✅ Editor de niveles
 8. ✅ Nivel de prueba diseñado a mano y pulido: presentación con el objetivo, récords por nivel, resumen al acabar, sonido sí/no y pantalla «Cómo jugar»
 
+## Personajes
+
+- Cara en **tarjeta** (sobre los hombros) o **recortada** (sin marco, con borde de pegatina, grande y delante del cuerpo).
+- Trajes del jugador: básico, superhéroe (capa y emblema) y locutor (micrófono y chapa FM).
+- Enemigos y objetos con guiños a Frikimalismo FM: Opinólogo, Spoiler y Troll; MX Dollars y Discos de oro.
+- Se elige en la pantalla «Personajes» del juego; cada nivel puede fijar los suyos desde el editor (Aspecto y Reglas).
+
 ## Editor
 
 - **Pintar**: terreno (suelo, muro, bloque), jugador, enemigos, objetos y salida. Clic derecho o la goma borran.

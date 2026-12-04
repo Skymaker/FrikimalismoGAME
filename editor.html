@@ -194,7 +194,7 @@
       <p class="hint">Elige imágenes (o modelos <b>.glb</b> para objetos y salida) de tus assets, o súbelos con ⬆. Sin elegir nada se usa el aspecto por defecto.</p>
       <h3>Jugador en este nivel</h3>
       <div id="lPlayer"></div>
-      <p class="hint">Si no eliges cara se usa la de la pantalla «Personajes» del juego.</p>
+      <p class="hint">Lo que dejes sin elegir (cara, estilo, traje) se toma de la pantalla «Personajes» del juego. La cara recortada va grande y delante del cuerpo.</p>
       <h3>Bloques y suelo</h3>
       <div id="lBlocks"></div>
       <h3>Objetos y salida</h3>
@@ -258,8 +258,8 @@ const uid = (p = 'id') => p + '_' + Math.random().toString(36).slice(2, 10) + Da
     exit:    {x, y} | null,       //                                          (fase 3)
     rules:   {timeLimit, lives, bombTimer, flameTime, startBombs, startRange, startSpeed, victory},
     skins: {                      // referencias a assets: cadenas "asset_xxx"
-      player:  {face, color},
-      enemies: {wander:{face,color,speed,hp}, ...},
+      player:  {face, color, faceStyle, costume},
+      enemies: {wander:{face,color,faceStyle,speed,hp}, ...},
       items:   {bomb:asset, ...},
       blocks:  {wall, crate, floor}
     }
@@ -274,8 +274,8 @@ const DEFAULT_RULES = {
 
 /* Catálogo de items. 'burns': la llama lo destruye si está al descubierto */
 const ITEM_TYPES = {
-  coin:   { name: 'Moneda',            icon: '🪙', color: '#ffd166', points: 100, burns: false },
-  gem:    { name: 'Gema',              icon: '💎', color: '#4cc9f0', points: 500, burns: false },
+  coin:   { name: 'MX Dollar',         icon: '💵', color: '#8ac926', points: 100, burns: false },
+  gem:    { name: 'Disco de oro',      icon: '📀', color: '#ffd166', points: 500, burns: false },
   bomb:   { name: '+1 bomba',          icon: '💣', color: '#3a86ff', points: 50,  burns: true },
   fire:   { name: '+1 alcance',        icon: '🔥', color: '#ff6b35', points: 50,  burns: true },
   speed:  { name: 'Velocidad',         icon: '👟', color: '#06d6a0', points: 50,  burns: true },
@@ -287,11 +287,16 @@ const ITEM_TYPES = {
 };
 /* Catálogo de enemigos. Cada nivel puede sobrescribir por tipo: skins.enemies[tipo] = {face, color, speed, hp, points} */
 const ENEMY_TYPES = {
-  wander: { name: 'Vagabundo',   desc: 'Deambula al azar',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
-  chaser: { name: 'Perseguidor', desc: 'Te persigue y esquiva las bombas',   color: '#9d4edd', speed: 2.3, hp: 1, points: 200 },
-  bomber: { name: 'Bombardero',  desc: 'Pone bombas cuando te tiene a tiro', color: '#2a9d8f', speed: 2.1, hp: 2, points: 300 },
+  wander: { name: 'Opinólogo', icon: '🗣️', desc: 'Deambula opinando sin saber',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
+  chaser: { name: 'Spoiler',   icon: '🎬', desc: 'Te persigue para contarte el final (y esquiva las bombas)', color: '#d61f8c', speed: 2.3, hp: 1, points: 200 },
+  bomber: { name: 'Troll',     icon: '👹', desc: 'Suelta bombas cuando te tiene a tiro',          color: '#2a9d8f', speed: 2.1, hp: 2, points: 300 },
 };
 const PLAYER_COLOR = '#ffb703';
+/* Estilo de la cara: 'card' = tarjeta enmarcada sobre los hombros · 'cutout' = recortada, grande y delante del cuerpo
+   Trajes del jugador: 'basic' · 'hero' (capa y emblema) · 'radio' (micrófono y chapa FM) */
+const FACE_STYLES = { card: '🃏 Tarjeta', cutout: '✂️ Recortada' };
+const COSTUMES = { basic: 'Básico', hero: '🦸 Superhéroe', radio: '🎙️ Locutor' };
+const DEFAULT_COSTUME = 'hero';
 
 /* Perfil de personajes (caras/colores elegidos en la pantalla Personajes), en IndexedDB → meta 'characters'
    { player: {face, color}, enemies: { wander: {face, color}, ... } } */
@@ -501,7 +506,7 @@ let assets = [];              // lista de assets (sin cambiar durante la sesión
 const thumbs = new Map();     // id → objectURL de la miniatura
 
 const TERRAIN = { '.': { name: 'Suelo', sw: '#8fd685' }, '#': { name: 'Muro', sw: '#6c7ae0' }, 'B': { name: 'Bloque', sw: '#f4a259' } };
-const ENEMY_ICON = { wander: '🌀', chaser: '😈', bomber: '🧨' };
+const ENEMY_ICON = Object.fromEntries(Object.entries(ENEMY_TYPES).map(([k, v]) => [k, v.icon]));
 const RULE_FIELDS = [
   ['timeLimit', 'Tiempo límite (s)', 20, 999, 10],
   ['lives', 'Vidas', 1, 9, 1],
@@ -955,6 +960,16 @@ function numField(parent, label, value, { min, max, step, placeholder }, onset) 
   f.append(lb, inp); parent.appendChild(f);
   return inp;
 }
+function selectField(parent, label, value, options, onset) {
+  const f = document.createElement('div'); f.className = 'f';
+  const lb = document.createElement('label'); lb.textContent = label;
+  const s = document.createElement('select');
+  for (const [v, t] of Object.entries(options)) s.add(new Option(t, v));
+  s.value = value || '';
+  s.onchange = () => onset(s.value || undefined);
+  f.append(lb, s); parent.appendChild(f);
+}
+const STYLE_OPTS = { '': 'Como en «Personajes»', ...FACE_STYLES };
 function colorField(parent, label, value, def, onset) {
   const f = document.createElement('div'); f.className = 'f';
   const lb = document.createElement('label'); lb.textContent = label;
@@ -992,6 +1007,7 @@ function buildRules() {
     numField(b, 'Puntos', cur.points, { min: 0, max: 9999, step: 10, placeholder: T.points }, v => set('points', v));
     colorField(b, 'Color', cur.color, T.color, v => set('color', v));
     assetSlot(b, 'Cara', cur.face, ['image'], v => set('face', v));
+    selectField(b, 'Estilo de cara', cur.faceStyle, STYLE_OPTS, v => set('faceStyle', v));
     en.appendChild(b);
   }
 }
@@ -1033,6 +1049,8 @@ function buildLook() {
   const p = $('#lPlayer'); p.innerHTML = '';
   assetSlot(p, 'Cara', sk.player.face, ['image'], v => edit('pface', () => { if (v) sk.player.face = v; else delete sk.player.face; }));
   colorField(p, 'Color', sk.player.color, PLAYER_COLOR, v => edit('pcolor', () => { if (v) sk.player.color = v; else delete sk.player.color; }));
+  selectField(p, 'Estilo de cara', sk.player.faceStyle, STYLE_OPTS, v => edit('pstyle', () => { if (v) sk.player.faceStyle = v; else delete sk.player.faceStyle; }));
+  selectField(p, 'Traje', sk.player.costume, { '': 'Como en «Personajes»', ...COSTUMES }, v => edit('pcostume', () => { if (v) sk.player.costume = v; else delete sk.player.costume; }));
   const b = $('#lBlocks'); b.innerHTML = '';
   for (const [k, n] of [['wall', 'Muro'], ['crate', 'Bloque'], ['floor', 'Suelo (se repite por casilla)']])
     assetSlot(b, n, sk.blocks[k], ['image'], v => edit('blk' + k, () => { if (v) sk.blocks[k] = v; else delete sk.blocks[k]; }));
