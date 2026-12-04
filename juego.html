@@ -18,6 +18,12 @@
   .hud{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:110px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
   .chip{background:var(--panel);border-radius:999px;padding:6px 12px;font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
   .chip.warn b{color:#ff6b6b}
+  .chip.hide{display:none}
+  .popup{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translateX(-50%);z-index:5;pointer-events:none;
+    background:rgba(255,255,255,.95);color:#1d2340;font-weight:900;font-size:18px;padding:8px 16px;border-radius:999px;
+    box-shadow:0 6px 20px rgba(0,0,0,.3);animation:pop 1.3s ease-out forwards;white-space:nowrap}
+  @keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}12%{opacity:1;transform:translate(-50%,0) scale(1.08)}
+    22%{transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-24px)}}
   .topbtns{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(8px + env(safe-area-inset-right));display:flex;gap:6px}
   .iconbtn{width:44px;height:44px;border-radius:12px;border:0;background:var(--panel);color:#fff;font-size:20px;cursor:pointer}
 
@@ -76,6 +82,9 @@
   <div class="chip" id="cTime">⏱ <b id="hTime">3:00</b></div>
   <div class="chip">💣 <b id="hBombs">1</b></div>
   <div class="chip">🔥 <b id="hRange">2</b></div>
+  <div class="chip">⭐ <b id="hScore">0</b></div>
+  <div class="chip hide" id="cKey">🔑</div>
+  <div class="chip hide" id="cPowers"><b id="hPowers"></b></div>
 </div>
 <div class="topbtns">
   <button class="iconbtn" id="btnCam" title="Cambiar cámara">🎥</button>
@@ -88,7 +97,7 @@
 <div class="overlay" id="menu">
   <div class="card">
     <h1>💣 Frikibomber</h1>
-    <p>Fase 1–2 · motor 3D</p>
+    <p>Fase 3 · items, llave y salida</p>
     <button class="btn" id="btnPlayTest">▶ Jugar nivel de prueba</button>
     <h2>Mis niveles</h2>
     <div class="list" id="levelList"></div>
@@ -124,6 +133,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = s => document.querySelector(s);
 const uid = (p = 'id') => p + '_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -152,7 +162,29 @@ const uid = (p = 'id') => p + '_' + Math.random().toString(36).slice(2, 10) + Da
 const LEVEL_VERSION = 1;
 const DEFAULT_RULES = {
   timeLimit: 180, lives: 3, bombTimer: 2.5, flameTime: 0.6,
-  startBombs: 1, startRange: 2, startSpeed: 3.4, victory: 'enemies-key-exit'
+  startBombs: 1, startRange: 2, startSpeed: 3.4, victory: 'enemies-key-exit',
+  maxBombs: 8, maxRange: 10, maxSpeed: 6.5, shieldTime: 10, itemsBurn: true,
+};
+
+/* Catálogo de items. 'burns': la llama lo destruye si está al descubierto */
+const ITEM_TYPES = {
+  coin:   { name: 'Moneda',            icon: '🪙', color: '#ffd166', points: 100, burns: false },
+  gem:    { name: 'Gema',              icon: '💎', color: '#4cc9f0', points: 500, burns: false },
+  bomb:   { name: '+1 bomba',          icon: '💣', color: '#3a86ff', points: 50,  burns: true },
+  fire:   { name: '+1 alcance',        icon: '🔥', color: '#ff6b35', points: 50,  burns: true },
+  speed:  { name: 'Velocidad',         icon: '👟', color: '#06d6a0', points: 50,  burns: true },
+  kick:   { name: 'Patada',            icon: '🦶', color: '#9b5de5', points: 50,  burns: true },
+  pass:   { name: 'Atravesar bloques', icon: '👻', color: '#8d99ae', points: 50,  burns: true },
+  shield: { name: 'Escudo',            icon: '🛡️', color: '#00b4d8', points: 50,  burns: true },
+  life:   { name: 'Vida extra',        icon: '❤️', color: '#ef476f', points: 100, burns: false },
+  key:    { name: 'Llave',             icon: '🔑', color: '#ffbe0b', points: 200, burns: false },
+};
+const VICTORY_MODES = {
+  'exit': 'Llegar a la salida',
+  'key-exit': 'Coger la llave y llegar a la salida',
+  'enemies-exit': 'Eliminar a los enemigos y llegar a la salida',
+  'enemies-key-exit': 'Eliminar a los enemigos → aparece la llave → salida',
+  'enemies': 'Eliminar a todos los enemigos',
 };
 
 function normalizeLevel(raw) {
@@ -167,9 +199,15 @@ function normalizeLevel(raw) {
   L.tiles = L.tiles.map(r => [...String(r).padEnd(L.width, '#')].map(c => '#B.'.includes(c) ? c : '.').join(''));
   L.rules = { ...DEFAULT_RULES, ...(L.rules || {}) };
   L.player = { x: 1, y: 1, ...(L.player || {}) };
-  L.enemies = Array.isArray(L.enemies) ? L.enemies : [];
-  L.items = Array.isArray(L.items) ? L.items : [];
-  L.exit ??= null;
+  if (!VICTORY_MODES[L.rules.victory]) L.rules.victory = DEFAULT_RULES.victory;
+  const inside = p => p && Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.y >= 0
+                      && p.x < L.width && p.y < L.height && L.tiles[p.y][p.x] !== '#';
+  L.enemies = Array.isArray(L.enemies) ? L.enemies.filter(inside) : [];
+  const items = new Map(); // como mucho un item por casilla
+  for (const it of Array.isArray(L.items) ? L.items : [])
+    if (inside(it) && ITEM_TYPES[it.type]) items.set(it.x + ',' + it.y, { type: it.type, x: it.x, y: it.y });
+  L.items = [...items.values()];
+  L.exit = inside(L.exit) ? { x: L.exit.x, y: L.exit.y } : null;
   const s = L.skins || {};
   L.skins = { player: s.player || {}, enemies: s.enemies || {}, items: s.items || {}, blocks: s.blocks || {} };
   return L;
@@ -288,6 +326,25 @@ async function loadAssetImage(id) {
     return a && a.kind === 'image' ? await blobToImage(a.blob) : null;
   } catch { return null; }
 }
+/* Modelo .glb → grupo normalizado (cabe en 'size', apoyado en y=0 y centrado) */
+const gltfLoader = new GLTFLoader();
+async function loadModel(blob, size = 0.62) {
+  const buf = await blob.arrayBuffer();
+  const gltf = await new Promise((res, rej) => gltfLoader.parse(buf, '', res, rej));
+  const m = gltf.scene;
+  const box = new THREE.Box3().setFromObject(m), dim = box.getSize(new THREE.Vector3());
+  m.scale.multiplyScalar(size / Math.max(dim.x, dim.y, dim.z, 1e-6));
+  box.setFromObject(m);
+  const c = box.getCenter(new THREE.Vector3());
+  m.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const w = new THREE.Group(); w.add(m);
+  return w;
+}
+const modelDisposer = model => ({ dispose() {
+  model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach(mt => { mt.map?.dispose(); mt.dispose(); }); } });
+} });
+
 function imageTexture(img, repeatX = 1, repeatY = 1) {
   const t = new THREE.Texture(img);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -318,9 +375,19 @@ function makeTestLevel() {
     }
     tiles.push(r);
   }
+  // Salida, llave y power-ups escondidos bajo bloques (posiciones fijas gracias a la semilla)
+  const crates = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y][x] === 'B' && x + y > 4) crates.push({ x, y });
+  for (let i = crates.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [crates[i], crates[j]] = [crates[j], crates[i]]; }
+  const exit = crates.find(c => c.x + c.y >= 16);
+  const pool = crates.filter(c => c !== exit);
+  const hidden = ['key', 'bomb', 'bomb', 'bomb', 'fire', 'fire', 'fire', 'speed', 'speed', 'kick', 'pass', 'shield',
+                  'life', 'gem', 'gem', 'coin', 'coin', 'coin', 'coin', 'coin', 'coin'];
+  const items = hidden.map((type, i) => ({ type, ...pool[i] }));
+  items.push({ type: 'coin', x: 3, y: 1 }, { type: 'coin', x: 1, y: 3 }); // a la vista, junto al inicio
   return normalizeLevel({
     id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
-    items: [], exit: null, rules: {}, skins: { player: { color: '#ffb703' } }
+    items, exit, rules: {}, skins: { player: { color: '#ffb703' } }
   });
 }
 
@@ -411,6 +478,138 @@ function makeFaceTexture(img, color) {
   });
 }
 
+/* ---------- Aspecto de items y salida ---------- */
+GEO.tokenFront = new THREE.CircleGeometry(0.27, 28).translate(0, 0, 0.035);
+GEO.tokenBack = new THREE.CircleGeometry(0.27, 28).rotateY(Math.PI).translate(0, 0, -0.035);
+GEO.tokenRim = new THREE.CylinderGeometry(0.27, 0.27, 0.07, 28, 1, true).rotateX(Math.PI / 2);
+GEO.exitFrame = new RoundedBoxGeometry(0.94, 0.08, 0.94, 2, 0.03);
+GEO.exitPanel = new THREE.PlaneGeometry(0.74, 0.74).rotateX(-Math.PI / 2);
+GEO.beam = new THREE.CylinderGeometry(0.34, 0.4, 1.6, 20, 1, true).translate(0, 0.8, 0);
+GEO.bubble = new THREE.IcosahedronGeometry(0.5, 2);
+MAT.exitFrame = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: .4, metalness: .4, flatShading: true });
+MAT.beam = new THREE.MeshBasicMaterial({ color: 0x7cffb2, transparent: true, opacity: .3, depthWrite: false,
+  side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+MAT.bubble = new THREE.MeshStandardMaterial({ color: 0x48cae4, transparent: true, opacity: .28, depthWrite: false,
+  roughness: .1, metalness: .2, emissive: 0x0077b6, emissiveIntensity: .4 });
+
+const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+function tokenTexture(type, img) {
+  const T = ITEM_TYPES[type];
+  return canvasTex(128, 128, (x) => {
+    x.beginPath(); x.arc(64, 64, 63, 0, 7); x.fillStyle = '#fff'; x.fill();
+    x.save(); x.beginPath(); x.arc(64, 64, 55, 0, 7); x.clip();
+    if (img) {
+      const k = Math.max(110 / img.width, 110 / img.height), w = img.width * k, h = img.height * k;
+      x.drawImage(img, 64 - w / 2, 64 - h / 2, w, h);
+    } else {
+      const g = x.createRadialGradient(50, 44, 6, 64, 64, 60);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.25, T.color); g.addColorStop(1, T.color);
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      x.font = `62px ${EMOJI_FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(T.icon, 64, 70);
+    }
+    x.restore();
+  });
+}
+const defaultLooks = {};
+function defaultLook(type) {
+  return defaultLooks[type] ??= {
+    face: new THREE.MeshStandardMaterial({ map: tokenTexture(type), roughness: .45 }),
+    rim: new THREE.MeshStandardMaterial({ color: ITEM_TYPES[type].color, roughness: .35, metalness: .35 }),
+  };
+}
+
+/* Carga las skins de items (skins.items[tipo] = asset imagen o .glb) y de la salida (skins.items.exit) */
+async function buildLooks(L) {
+  const looks = {}, disp = [];
+  for (const type of [...Object.keys(ITEM_TYPES), 'exit']) {
+    const id = L.skins.items[type];
+    const a = id ? await Store.getAsset(id).catch(() => null) : null;
+    if (a?.kind === 'glb') {
+      const model = await loadModel(a.blob, type === 'exit' ? 0.8 : 0.62).catch(e => { console.warn('GLB no válido', id, e); return null; });
+      if (model) { looks[type] = { model }; disp.push(modelDisposer(model)); continue; }
+    }
+    if (a?.kind === 'image') {
+      const img = await blobToImage(a.blob).catch(() => null);
+      if (img && type === 'exit') { const tex = imageTexture(img); looks.exit = { tex }; disp.push(tex); continue; }
+      if (img) {
+        const tex = tokenTexture(type, img);
+        const face = new THREE.MeshStandardMaterial({ map: tex, roughness: .45 });
+        const rim = new THREE.MeshStandardMaterial({ color: ITEM_TYPES[type].color, roughness: .35, metalness: .35 });
+        looks[type] = { face, rim }; disp.push(tex, face, rim); continue;
+      }
+    }
+    if (type !== 'exit') looks[type] = defaultLook(type);
+  }
+  looks.exit ??= {};
+  return { looks, disp };
+}
+
+function makeItemMesh(type) {
+  const look = G.looks[type];
+  const g = new THREE.Group(), spin = new THREE.Group();
+  if (look.model) { spin.add(look.model.clone(true)); spin.userData.baseY = 0.1; }
+  else {
+    for (const [geo, mat] of [[GEO.tokenFront, look.face], [GEO.tokenBack, look.face], [GEO.tokenRim, look.rim]]) {
+      const m = new THREE.Mesh(geo, mat); m.castShadow = true; spin.add(m);
+    }
+    spin.userData.baseY = 0.42;
+  }
+  spin.position.y = spin.userData.baseY;
+  g.add(spin);
+  g.userData.spin = spin;
+  return g;
+}
+
+// Versión "fantasma" (semitransparente) de un objeto: p. ej. la llave bloqueada
+function setGhost(obj, on) {
+  obj.traverse(m => {
+    if (!m.isMesh) return;
+    if (on) {
+      m.userData.orig ??= m.material;
+      m.material = m.userData.ghost ??= Object.assign(m.userData.orig.clone(), { transparent: true, opacity: .3, depthWrite: false });
+    } else if (m.userData.orig) m.material = m.userData.orig;
+  });
+}
+
+const EXIT_TEX = {
+  closed: canvasTex(128, 128, (x) => {
+    x.fillStyle = '#5a1e2e'; x.fillRect(0, 0, 128, 128);
+    x.fillStyle = '#7d2c40'; for (let i = 0; i < 4; i++) x.fillRect(i * 32 + 6, 0, 20, 128);
+    x.font = `56px ${EMOJI_FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🔒', 64, 68);
+  }),
+  open: canvasTex(128, 128, (x) => {
+    const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+    g.addColorStop(0, '#eafff2'); g.addColorStop(.35, '#3ddc97'); g.addColorStop(1, '#0b3d2e');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 5; x.lineCap = 'round';
+    for (let arm = 0; arm < 3; arm++) {
+      x.beginPath();
+      for (let t = 0; t < 1; t += 0.02) {
+        const a = arm * 2.094 + t * 5, r = 6 + t * 54;
+        x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+      }
+      x.stroke();
+    }
+  }),
+};
+
+function makeExitMesh(look) {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(GEO.exitFrame, MAT.exitFrame);
+  frame.position.y = 0.04; frame.castShadow = frame.receiveShadow = true;
+  // Con imagen propia, "cerrada" = imagen oscurecida
+  const panelMat = new THREE.MeshBasicMaterial({ map: look.tex || EXIT_TEX.closed, color: look.tex ? 0x555555 : 0xffffff });
+  const panel = new THREE.Mesh(GEO.exitPanel, panelMat);
+  panel.position.y = 0.085;
+  const beam = new THREE.Mesh(GEO.beam, MAT.beam);
+  beam.visible = false;
+  g.add(frame, panel, beam);
+  if (look.model) { const m = look.model.clone(true); m.position.y = 0.08; g.add(m); g.userData.model = m; }
+  g.userData = { ...g.userData, panel, panelMat, beam, custom: !!look.tex };
+  return g;
+}
+
 /* =====================================================================
    3. MOTOR DEL JUEGO
    ===================================================================== */
@@ -427,6 +626,7 @@ async function startLevel(raw) {
   const L = normalizeLevel(raw);
   currentLevel = L;
   disposeGame();
+  document.querySelectorAll('.popup').forEach(p => p.remove());
   const W = L.width, H = L.height, R = L.rules;
 
   const root = new THREE.Group();       // en AR se moverá/escalará este grupo
@@ -439,16 +639,18 @@ async function startLevel(raw) {
     L, W, H, rules: R, root, board,
     grid: new Uint8Array(W * H), bombAt: new Array(W * H).fill(null),
     crates: new Map(), burning: [], bombs: [], flames: new Map(), particles: [],
+    items: new Map(), exit: null, enemies: [], score: 0, hasKey: false,
     time: R.timeLimit, state: 'playing', shake: 0, hud: {},
   };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
     G.grid[idx(x, y)] = { '#': WALL, 'B': CRATE, '.': FLOOR }[L.tiles[y][x]];
 
   /* Skins personalizadas */
-  const [wallImg, crateImg, floorImg, faceImg] = await Promise.all([
+  const [wallImg, crateImg, floorImg, faceImg, looks] = await Promise.all([
     loadAssetImage(L.skins.blocks.wall), loadAssetImage(L.skins.blocks.crate),
-    loadAssetImage(L.skins.blocks.floor), loadAssetImage(L.skins.player.face)]);
-  if (G.L !== L) return; // se cambió de nivel mientras cargaba
+    loadAssetImage(L.skins.blocks.floor), loadAssetImage(L.skins.player.face), buildLooks(L)]);
+  if (G?.L !== L) { looks.disp.forEach(d => d.dispose()); return; } // se cambió de nivel mientras cargaba
+  G.looks = looks.looks;
 
   /* Base y suelo */
   const slab = new THREE.Mesh(new RoundedBoxGeometry(W + 0.5, 0.5, H + 0.5, 2, 0.15), MAT.slab);
@@ -465,7 +667,7 @@ async function startLevel(raw) {
   floor.position.set((W - 1) / 2, 0.002, (H - 1) / 2);
   floor.receiveShadow = true;
   board.add(floor);
-  G.disposables = [slab.geometry, floor.geometry, floor.material, floorMap];
+  G.disposables = [slab.geometry, floor.geometry, floor.material, floorMap, ...looks.disp];
 
   /* Muros fijos (instanciados) */
   const wallMat = wallImg ? new THREE.MeshStandardMaterial({ map: imageTexture(wallImg), roughness: .8 }) : MAT.wall;
@@ -493,6 +695,28 @@ async function startLevel(raw) {
     board.add(m);
     G.crates.set(idx(x, y), m);
   }
+
+  /* Items (ocultos si están bajo un bloque) */
+  for (const it of L.items) {
+    const i = idx(it.x, it.y), hidden = G.grid[i] === CRATE;
+    const mesh = makeItemMesh(it.type);
+    mesh.position.set(it.x, 0, it.y);
+    mesh.visible = !hidden;
+    board.add(mesh);
+    G.items.set(i, { ...it, mesh, revealed: !hidden, revealT: hidden ? 0 : 1, locked: false });
+  }
+
+  /* Puerta de salida */
+  if (L.exit) {
+    const mesh = makeExitMesh(G.looks.exit);
+    mesh.position.set(L.exit.x, 0, L.exit.y);
+    const revealed = G.grid[idx(L.exit.x, L.exit.y)] !== CRATE;
+    mesh.visible = revealed;
+    board.add(mesh);
+    G.disposables.push(mesh.userData.panelMat);
+    G.exit = { ...L.exit, mesh, revealed, open: false };
+  }
+  updateGoal(true);
 
   /* Jugador */
   const color = L.skins.player.color || '#ffb703';
@@ -547,18 +771,25 @@ function makePlayer(x, y, color, faceTex) {
   card.position.y = 0.74;
   g.add(card);
 
+  // Burbuja del escudo
+  const bubble = new THREE.Mesh(GEO.bubble, MAT.bubble);
+  bubble.position.y = 0.6; bubble.scale.set(1, 1.25, 1); bubble.visible = false;
+  g.add(bubble);
+
   g.position.set(x, 0, y);
-  g.userData.parts = { body, legL, legR, armL, armR, card };
+  g.userData.parts = { body, legL, legR, armL, armR, card, bubble };
   return {
     mesh: g, x, y, startX: x, startY: y, angle: 0, anim: 0, moving: false,
     speed: R.startSpeed, maxBombs: R.startBombs, range: R.startRange, activeBombs: 0,
     lives: R.lives, invuln: 1.5, alive: true, deathT: 0, passBombs: new Set(),
+    canKick: false, wallPass: false, shield: 0,
   };
 }
 
 /* ---------- Movimiento por casillas con asistencia en esquinas ---------- */
 function passable(x, y, ent) {
-  if (tileAt(x, y) !== FLOOR) return false;
+  const t = tileAt(x, y);
+  if (t !== FLOOR && !(t === CRATE && ent.wallPass)) return false;
   const b = G.bombAt[idx(x, y)];
   return !b || ent.passBombs.has(b);
 }
@@ -590,6 +821,12 @@ function moveAxis(ent, ax, dir, dist) {
     // Casilla siguiente bloqueada: como mucho hasta el centro de la actual
     const limit = (ent[ax] - cur) * dir > 0 ? ent[ax] : cur;
     if ((next - limit) * dir > 0) next = limit;
+    // Patada: empujando una bomba desde el centro de la casilla
+    const [bx, by] = at(cur + dir, lane);
+    if (ent.canKick && (next - cur) * dir >= -0.02 && tileAt(bx, by) === FLOOR) {
+      const b = G.bombAt[idx(bx, by)];
+      if (b && !b.slide) kickBomb(b, ax === 'x' ? dir : 0, ax === 'y' ? dir : 0);
+    }
   }
   moved += Math.abs(next - ent[ax]);
   ent[ax] = next;
@@ -648,8 +885,129 @@ function updatePlayer(dt) {
   P.mesh.position.set(P.x, 0, P.y);
   P.mesh.rotation.y = P.angle;
 
-  // Daño por llamas
-  if (P.invuln <= 0 && G.flames.has(idx(Math.round(P.x), Math.round(P.y)))) killPlayer();
+  // Escudo
+  if (P.shield > 0) {
+    P.shield = Math.max(0, P.shield - dt);
+    parts.bubble.visible = P.shield > 2 || Math.floor(P.shield * 8) % 2 === 0;
+    parts.bubble.rotation.y += dt * 1.5;
+    if (P.shield === 0) parts.bubble.visible = false;
+  }
+
+  // Recoger items
+  const ti = idx(Math.round(P.x), Math.round(P.y));
+  const it = G.items.get(ti);
+  if (it && it.revealed && !it.locked) collectItem(ti, it);
+
+  // Daño: llamas, o estar dentro de un bloque que arde (con "atravesar bloques")
+  if (P.invuln <= 0 && P.shield <= 0 && (G.flames.has(ti) || G.grid[ti] === BURNING)) killPlayer();
+}
+
+function collectItem(i, it) {
+  const P = G.player, R = G.rules, T = ITEM_TYPES[it.type];
+  switch (it.type) {
+    case 'bomb': P.maxBombs = Math.min(R.maxBombs, P.maxBombs + 1); break;
+    case 'fire': P.range = Math.min(R.maxRange, P.range + 1); break;
+    case 'speed': P.speed = Math.min(R.maxSpeed, P.speed + 0.5); break;
+    case 'kick': P.canKick = true; break;
+    case 'pass': P.wallPass = true; break;
+    case 'shield': P.shield = R.shieldTime; P.mesh.userData.parts.bubble.visible = true; break;
+    case 'life': P.lives++; break;
+    case 'key': G.hasKey = true; break;
+  }
+  G.score += T.points;
+  removeItem(i);
+  if (it.type === 'coin' || it.type === 'gem') Sfx.coin(); else Sfx.power();
+  popup(`${T.icon} ${it.type === 'coin' || it.type === 'gem' ? '+' + T.points : T.name}`);
+  updateHud();
+}
+
+function removeItem(i) {
+  const it = G.items.get(i);
+  if (!it) return;
+  G.board.remove(it.mesh);
+  G.items.delete(i);
+}
+
+// Al destaparse una casilla (bloque destruido): aparece lo que hubiera debajo
+function reveal(i) {
+  const it = G.items.get(i);
+  if (it && !it.revealed) {
+    it.revealed = true; it.revealT = 0;
+    it.mesh.visible = true; it.mesh.scale.setScalar(0.01);
+  }
+  const E = G.exit;
+  if (E && !E.revealed && idx(E.x, E.y) === i) {
+    E.revealed = true; E.mesh.visible = true;
+    Sfx.reveal();
+    toast(E.open ? '¡Salida encontrada y abierta!' : 'Has encontrado la salida 🔒');
+  }
+}
+
+function updateItems(dt) {
+  const t = performance.now() / 1000;
+  const keyLocked = G.rules.victory === 'enemies-key-exit' && G.enemies.length > 0;
+  const cam = G.board.worldToLocal(camera.getWorldPosition(tmpV2));
+  for (const [i, it] of G.items) {
+    if (!it.revealed) continue;
+    it.revealT += dt;
+    const sp = it.mesh.userData.spin;
+    if (sp.userData.baseY > 0.2) {
+      // Ficha: mira hacia la cámara, inclinada hacia arriba y con un ligero vaivén
+      const yaw = Math.atan2(cam.x - it.x, cam.z - it.y);
+      sp.rotation.set(-0.55, yaw + Math.sin(t * 2.4 + it.x * 1.7 + it.y) * 0.55, 0, 'YXZ');
+    } else sp.rotation.y += dt * 2.2; // modelo 3D: gira
+    sp.position.y = sp.userData.baseY + Math.sin(t * 3 + it.x + it.y) * 0.05;
+    const s = Math.min(1, it.revealT * 4);
+    it.mesh.scale.setScalar(s < 1 ? 1 - Math.pow(1 - s, 3) * Math.cos(s * 6) : 1);
+    if (it.type === 'key') {
+      const locked = keyLocked;
+      if (locked !== it.locked) {
+        it.locked = locked; setGhost(it.mesh, locked);
+        if (!locked && it.revealT > 0.1) { toast('¡Ha aparecido la llave! 🔑'); Sfx.reveal(); }
+      }
+    }
+    // La llama destruye los power-ups al descubierto (con un margen tras destaparlos)
+    if (G.rules.itemsBurn && ITEM_TYPES[it.type].burns && it.revealT > 0.7 && G.flames.has(i)) {
+      removeItem(i);
+      for (let n = 0; n < 4; n++) spawnDebris(it.x, it.y);
+    }
+  }
+  // Salida
+  const E = G.exit;
+  if (E?.revealed && E.open) {
+    const u = E.mesh.userData;
+    u.panel.rotation.y -= dt * 2.5;
+    MAT.beam.opacity = 0.22 + Math.sin(t * 4) * 0.08;
+  }
+}
+
+/* ---------- Objetivo del nivel ---------- */
+function updateGoal(init = false) {
+  const mode = G.rules.victory;
+  const needEnemies = mode.startsWith('enemies'), needKey = mode.includes('key');
+  const done = (!needEnemies || G.enemies.length === 0) && (!needKey || G.hasKey);
+  const E = G.exit;
+  if (E && mode !== 'enemies') {
+    if (done !== E.open) {
+      E.open = done;
+      const u = E.mesh.userData;
+      u.beam.visible = done;
+      if (u.custom) u.panelMat.color.set(done ? 0xffffff : 0x555555);
+      else u.panelMat.map = done ? EXIT_TEX.open : EXIT_TEX.closed;
+      u.panelMat.needsUpdate = true;
+      if (done && !init) { Sfx.reveal(); toast(E.revealed ? '¡La salida está abierta! 🚪' : '¡La salida se ha abierto! Búscala…'); }
+    }
+    const P = G.player;
+    if (!init && P?.alive && E.open && E.revealed && Math.round(P.x) === E.x && Math.round(P.y) === E.y) win();
+  } else if (done && !init) win();
+}
+
+function win() {
+  const bonus = Math.ceil(G.time) * 10;
+  G.score += bonus;
+  Sfx.win();
+  updateHud(true);
+  endGame(true, `Puntuación: ${G.score} (incluye +${bonus} por el tiempo restante)`);
 }
 
 function killPlayer() {
@@ -662,7 +1020,8 @@ function killPlayer() {
 }
 function respawnPlayer() {
   const P = G.player;
-  Object.assign(P, { x: P.startX, y: P.startY, alive: true, invuln: 2.5, angle: 0, passBombs: new Set() });
+  Object.assign(P, { x: P.startX, y: P.startY, alive: true, invuln: 2.5, angle: 0, passBombs: new Set(), shield: 0 });
+  P.mesh.userData.parts.bubble.visible = false;
   P.mesh.scale.setScalar(1);
   P.mesh.rotation.y = 0;
 }
@@ -684,7 +1043,7 @@ function placeBomb() {
   if (!P.alive || P.activeBombs >= P.maxBombs) return;
   const x = Math.round(P.x), y = Math.round(P.y), i = idx(x, y);
   if (G.bombAt[i] || G.grid[i] !== FLOOR) return;
-  const b = { x, y, t: G.rules.bombTimer, total: G.rules.bombTimer, range: P.range, owner: P, mesh: makeBombMesh(), exploded: false };
+  const b = { x, y, fx: x, fy: y, slide: null, t: G.rules.bombTimer, total: G.rules.bombTimer, range: P.range, owner: P, mesh: makeBombMesh(), exploded: false };
   b.mesh.position.set(x, 0, y);
   b.mesh.scale.setScalar(0.3);
   G.board.add(b.mesh);
@@ -702,6 +1061,38 @@ function removeBomb(b) {
   G.board.remove(b.mesh);
   b.owner.activeBombs--;
   b.owner.passBombs?.delete(b);
+}
+
+/* ---------- Patada: la bomba rueda hasta chocar ---------- */
+const KICK_SPEED = 7;
+function bombCanEnter(x, y) {
+  if (tileAt(x, y) !== FLOOR || G.bombAt[idx(x, y)]) return false;
+  const P = G.player;
+  if (P.alive && Math.round(P.x) === x && Math.round(P.y) === y) return false;
+  // (fase 4: también se detendrá ante enemigos)
+  return true;
+}
+function kickBomb(b, dx, dy) {
+  if (!bombCanEnter(b.x + dx, b.y + dy)) return;
+  b.slide = { dx, dy };
+  Sfx.kick();
+}
+function slideBomb(b, dt) {
+  const { dx, dy } = b.slide, step = KICK_SPEED * dt;
+  const along = (b.fx - b.x) * dx + (b.fy - b.y) * dy; // >0: ya pasó el centro de su casilla
+  if (along + step >= 0 && along <= 0 + 1e-6 && !bombCanEnter(b.x + dx, b.y + dy)) {
+    b.fx = b.x; b.fy = b.y; b.slide = null; return;    // se para en el centro
+  }
+  b.fx += dx * step; b.fy += dy * step;
+  const rx = Math.round(b.fx), ry = Math.round(b.fy);
+  if (rx !== b.x || ry !== b.y) {
+    if (!bombCanEnter(rx, ry)) { b.fx = b.x; b.fy = b.y; b.slide = null; return; }
+    G.bombAt[idx(b.x, b.y)] = null;
+    b.x = rx; b.y = ry;
+    G.bombAt[idx(rx, ry)] = b;
+  }
+  b.mesh.userData.ball.rotation.x += dy * step * 3;
+  b.mesh.userData.ball.rotation.z -= dx * step * 3;
 }
 
 function explode(b) {
@@ -765,7 +1156,12 @@ function updateWorld(dt) {
   // Bombas: cuenta atrás, pulso y detonación por llama (reacción en cadena)
   for (const b of [...G.bombs]) {
     b.t -= dt;
-    if (b.t <= 0 || G.flames.has(idx(b.x, b.y))) { explode(b); continue; }
+    if (b.slide) slideBomb(b, dt);
+    b.mesh.position.set(b.fx, 0, b.fy);
+    if (b.t <= 0 || G.flames.has(idx(b.x, b.y))) {
+      b.fx = b.x; b.fy = b.y; b.slide = null;
+      explode(b); continue;
+    }
     const u = b.mesh.userData, grow = Math.min(1, b.mesh.scale.x + dt * 6);
     const urgency = 1 - b.t / b.total;
     const pulse = 1 + Math.sin(performance.now() / (120 - urgency * 80)) * (0.05 + urgency * 0.07);
@@ -795,8 +1191,10 @@ function updateWorld(dt) {
       G.crates.delete(c.i);
       G.grid[c.i] = FLOOR;
       G.burning.splice(n, 1);
+      reveal(c.i);
     }
   }
+  updateItems(dt);
   // Partículas
   for (let n = G.particles.length - 1; n >= 0; n--) {
     const p = G.particles[n];
@@ -814,6 +1212,8 @@ function update(dt) {
   updatePlayer(dt);
   if (G.state !== 'playing') return;
   updateWorld(dt);
+  updateGoal();
+  if (G.state !== 'playing') return;
   updateHud();
 }
 
@@ -826,7 +1226,7 @@ function endGame(won, text) {
 }
 
 /* ---------- Cámara ---------- */
-const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), tmpV = new THREE.Vector3();
+const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 let snapCamera = true;
 function updateCamera(dt) {
   if (!G) return;
@@ -961,6 +1361,14 @@ const Sfx = {
   place() { this.tone(520, 260, 0.09, 'square', 0.05); },
   boom() { this.noise(0.6, 0.5, 2200, 80); this.tone(120, 40, 0.35, 'sine', 0.25); },
   die() { this.tone(660, 90, 0.7, 'sawtooth', 0.06); },
+  seq(notes, gap, type = 'triangle', vol = 0.07) {
+    notes.forEach((f, i) => setTimeout(() => this.tone(f, f * 1.01, gap * 1.6, type, vol), i * gap * 1000));
+  },
+  coin() { this.seq([988, 1319], 0.07, 'square', 0.04); },
+  power() { this.seq([523, 659, 784, 1047], 0.06); },
+  reveal() { this.seq([392, 523, 659], 0.09, 'sine', 0.08); },
+  kick() { this.tone(240, 110, 0.12, 'triangle', 0.1); },
+  win() { this.seq([523, 659, 784, 1047, 784, 1047, 1319], 0.11, 'square', 0.05); },
 };
 
 /* =====================================================================
@@ -975,7 +1383,20 @@ function updateHud(force) {
   set('hTime', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
   set('hBombs', `${P.maxBombs - P.activeBombs}/${P.maxBombs}`);
   set('hRange', String(P.range));
+  set('hScore', String(G.score));
+  const powers = (P.canKick ? '🦶' : '') + (P.wallPass ? '👻' : '') + (P.shield > 0 ? `🛡️${Math.ceil(P.shield)}` : '');
+  set('hPowers', powers);
+  $('#cPowers').classList.toggle('hide', !powers);
+  $('#cKey').classList.toggle('hide', !G.hasKey);
   $('#cTime').classList.toggle('warn', s <= 20);
+}
+
+function popup(text) {
+  document.querySelectorAll('.popup').forEach(p => p.remove());
+  const p = document.createElement('div');
+  p.className = 'popup'; p.textContent = text;
+  document.body.appendChild(p);
+  setTimeout(() => p.remove(), 1400);
 }
 
 function setScreen(name) {
@@ -1076,7 +1497,7 @@ renderer.setAnimationLoop(() => {
 })();
 
 // Para depurar desde la consola
-window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile };
+window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile, ITEM_TYPES, VICTORY_MODES };
 </script>
 </body>
 </html>

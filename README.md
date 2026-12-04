@@ -22,7 +22,7 @@ Controles: joystick táctil + botón 💣, o WASD/flechas + espacio en PC.
 
 1. ✅ Datos: formato de nivel, IndexedDB, exportar/importar `.zip`
 2. ✅ Motor 3D: tablero, bombas, explosiones en cadena, movimiento, controles
-3. ⬜ Items y power-ups, llave y puerta de salida
+3. ✅ Items y power-ups, llave y puerta de salida (skins por imagen o `.glb`)
 4. ⬜ Enemigos configurables
 5. ⬜ Caras desde foto (quitar fondo + recorte)
 6. ⬜ AR (WebXR en Android, imagen marcador en iOS)
