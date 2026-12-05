@@ -604,10 +604,27 @@ function makeTestLevel() {
    2. ESTADO DEL EDITOR
    ===================================================================== */
 hydrateIcons();
-// Sin zoom del navegador al pellizcar (Safari ignora user-scalable=no) ni con Ctrl+rueda / pellizco del trackpad
-for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// Sin zoom del navegador al pellizcar (Safari ignora user-scalable=no) ni con Ctrl+rueda / pellizco del trackpad.
+// Si aun así la página se queda ampliada (doble toque, giro del móvil…), se deja pellizcar para alejar
+// y se vuelve sola al tamaño normal.
+const zoomed = () => (window.visualViewport?.scale || 1) > 1.01;
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => { if (!zoomed()) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !zoomed()) e.preventDefault(); }, { passive: false });
 document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+const viewportMeta = document.querySelector('meta[name=viewport]');
+let zoomFix = 0;
+function resetZoom() {
+  clearTimeout(zoomFix);
+  zoomFix = setTimeout(() => {
+    if (!zoomed()) return;
+    const c = viewportMeta.content;           // cambiar el contenido obliga a Safari a recalcular la escala
+    viewportMeta.content = c.replace('maximum-scale=1', 'maximum-scale=1.01');
+    requestAnimationFrame(() => { viewportMeta.content = c; });
+  }, 400);
+}
+window.visualViewport?.addEventListener('resize', resetZoom);
+addEventListener('orientationchange', resetZoom);
+document.addEventListener('touchend', e => { if (!e.touches.length) resetZoom(); });
 let L = null;                 // nivel en edición (normalizado)
 let dirty = false;
 let undoStack = [], redoStack = [];

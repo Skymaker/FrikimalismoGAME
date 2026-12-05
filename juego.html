@@ -13,12 +13,13 @@
 <title>Frikibomber — Juego</title>
 <style>
   :root{--accent:#ffb703;--panel:rgba(20,24,46,.82);--card:#262d52;--row:#323a68}
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y} /* sin zoom con dos dedos ni doble toque */
   html,body{margin:0;height:100%;overflow:hidden;color:#fff;
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
   html{background:#11142a}
   #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #c,#joy,#bombBtn{touch-action:none}
   /* Fondo en una capa fija con la altura de la pantalla grande (lvh): al plegarse la barra de Safari
      no aparecen franjas ni el degradado repetido */
   body::before{content:"";position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-2;pointer-events:none;
@@ -2430,10 +2431,26 @@ const FullScreen = {
 };
 addEventListener('pointerup', () => { if (FullScreen.wanted()) FullScreen.enter(); }, true);
 // Sin zoom del navegador al pellizcar (Safari ignora user-scalable=no) ni con Ctrl+rueda / pellizco del trackpad.
-// Los gestos propios (encuadre de caras, vista previa) usan pointer events y siguen funcionando.
-for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// Si aun así la página se queda ampliada (doble toque, giro del móvil…), se deja pellizcar para alejar
+// y se vuelve sola al tamaño normal.
+const zoomed = () => (window.visualViewport?.scale || 1) > 1.01;
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => { if (!zoomed()) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !zoomed()) e.preventDefault(); }, { passive: false });
 document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+const viewportMeta = document.querySelector('meta[name=viewport]');
+let zoomFix = 0;
+function resetZoom() {
+  clearTimeout(zoomFix);
+  zoomFix = setTimeout(() => {
+    if (!zoomed()) return;
+    const c = viewportMeta.content;           // cambiar el contenido obliga a Safari a recalcular la escala
+    viewportMeta.content = c.replace('maximum-scale=1', 'maximum-scale=1.01');
+    requestAnimationFrame(() => { viewportMeta.content = c; });
+  }, 400);
+}
+window.visualViewport?.addEventListener('resize', resetZoom);
+addEventListener('orientationchange', resetZoom);
+document.addEventListener('touchend', e => { if (!e.touches.length) resetZoom(); });
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => { if (e.key !== 'Escape' && FullScreen.wanted()) FullScreen.enter(); }, true);
 for (const b of ['#btnFull', '#btnFull2']) $(b).onclick = () => {
