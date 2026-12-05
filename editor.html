@@ -200,7 +200,7 @@
       <p class="hint">Elige imágenes (o modelos <b>.glb</b> para objetos y salida) de tus assets, o súbelos con el botón de subir. Sin elegir nada se usa el aspecto por defecto.</p>
       <h3>Jugador en este nivel</h3>
       <div id="lPlayer"></div>
-      <p class="hint">Lo que dejes sin elegir (cara, estilo, traje) se toma de la pantalla «Personajes» del juego. La cara recortada va grande y delante del cuerpo.</p>
+      <p class="hint">Lo que dejes sin elegir (cara, estilo, traje) se toma del paquete de caras en uso (<a href="caras.html">Caras y paquetes</a>). La cara recortada va grande y delante del cuerpo.</p>
       <h3>Bloques y suelo</h3>
       <div id="lBlocks"></div>
       <h3>Objetos y salida</h3>
@@ -209,9 +209,9 @@
 
     <section class="panel hidden" id="p-assets">
       <button class="btn main" id="aUpload"><i data-ic="upload"></i> Subir imágenes o modelos .glb</button>
-      <button class="btn" id="aFaceImport"><i data-ic="smile"></i> Importar caras (.png)</button>
-      <p class="hint">Se guardan en este navegador y viajan dentro del .zip al exportar un nivel que los use. Las caras creadas en el juego también aparecen aquí.</p>
-      <p class="hint">Cada <b>cara</b> se puede descargar sola como PNG (botón <i data-ic="download"></i>) e importar en otro navegador o dispositivo: aparecerá en la pantalla «Personajes» del juego.</p>
+      <a class="btn" href="caras.html" style="text-decoration:none"><i data-ic="smile"></i> Caras y paquetes</a>
+      <p class="hint">Se guardan en este navegador y viajan dentro del .zip al exportar un nivel que los use. Las caras de los paquetes también aparecen aquí.</p>
+      <p class="hint">Las <b>caras</b> se crean, importan y exportan (sueltas o por paquetes) en la página «Caras y paquetes».</p>
       <div class="assets" id="aList"></div>
     </section>
   </aside>
@@ -402,13 +402,38 @@ const iconsReady = Promise.all(Object.keys(ICONS).map(name => new Promise(res =>
 const iconImg = name => ICON_IMG[name];
 
 
-/* Perfil de personajes (caras/colores elegidos en la pantalla Personajes), en IndexedDB → meta 'characters'
-   { player: {face, color}, enemies: { wander: {face, color}, ... } } */
-async function loadProfile() {
-  const p = await Store.getMeta('characters').catch(() => null);
-  return { player: p?.player || {}, enemies: p?.enemies || {} };
+/* ---------- Paquetes de caras (se gestionan en caras.html), en IndexedDB → meta 'facePacks' ----------
+  { active: idDelPaqueteEnUso,
+    packs: [{ id, name, created, faces: [assetId…],
+              cast: { player: {face, color, faceStyle, costume}, enemies: { wander: {face, color, faceStyle}, chaser, bomber } } }] }
+  Las caras son assets con tag 'face'; una misma cara puede estar en varios paquetes. La primera vez, el reparto
+  antiguo (meta 'characters') y todas las caras pasan a «Mi paquete». */
+const emptyCast = () => ({ player: {}, enemies: {} });
+async function loadPacks() {
+  let P = await Store.getMeta('facePacks').catch(() => null);
+  if (P?.packs?.length) {
+    for (const p of P.packs) {
+      p.cast ??= emptyCast(); p.cast.player ??= {}; p.cast.enemies ??= {}; p.faces ??= []; p.name ??= 'Paquete';
+    }
+    if (!P.packs.some(p => p.id === P.active)) P.active = P.packs[0].id;
+    return P;
+  }
+  const old = await Store.getMeta('characters').catch(() => null);
+  const faces = (await Store.listAssets().catch(() => [])).filter(a => a.tag === 'face')
+    .sort((a, b) => (b.created || 0) - (a.created || 0)).map(a => a.id);
+  const pack = { id: uid('pack'), name: 'Mi paquete', created: Date.now(), faces,
+                 cast: { player: old?.player || {}, enemies: old?.enemies || {} } };
+  P = { active: pack.id, packs: [pack] };
+  await Store.setMeta('facePacks', P).catch(() => {});
+  return P;
 }
-const saveProfile = p => Store.setMeta('characters', p);
+const savePacks = P => Store.setMeta('facePacks', P);
+const activePack = P => P.packs.find(p => p.id === P.active) || P.packs[0];
+// Reparto del paquete en uso: { player: {face, color, faceStyle, costume}, enemies: { wander: {…}, … } }
+async function loadProfile() {
+  const c = activePack(await loadPacks()).cast;
+  return { player: c.player || {}, enemies: c.enemies || {} };
+}
 
 const enemyConfig = (L, type) => {
   const set = Object.entries(L.skins.enemies[type] || {}).filter(([, v]) => v !== undefined && v !== null && v !== '');
@@ -1098,7 +1123,7 @@ function selectField(parent, label, value, options, onset) {
   s.onchange = () => onset(s.value || undefined);
   f.append(lb, s); parent.appendChild(f);
 }
-const STYLE_OPTS = { '': 'Como en «Personajes»', ...FACE_STYLES };
+const STYLE_OPTS = { '': 'Como en el paquete', ...FACE_STYLES };
 function colorField(parent, label, value, def, onset) {
   const f = document.createElement('div'); f.className = 'f';
   const lb = document.createElement('label'); lb.textContent = label;
@@ -1181,7 +1206,7 @@ function buildLook() {
   assetSlot(p, 'Cara', sk.player.face, ['image'], v => edit('pface', () => { if (v) sk.player.face = v; else delete sk.player.face; }));
   colorField(p, 'Color', sk.player.color, PLAYER_COLOR, v => edit('pcolor', () => { if (v) sk.player.color = v; else delete sk.player.color; }));
   selectField(p, 'Estilo de cara', sk.player.faceStyle, STYLE_OPTS, v => edit('pstyle', () => { if (v) sk.player.faceStyle = v; else delete sk.player.faceStyle; }));
-  selectField(p, 'Traje', sk.player.costume, { '': 'Como en «Personajes»', ...COSTUMES }, v => edit('pcostume', () => { if (v) sk.player.costume = v; else delete sk.player.costume; }));
+  selectField(p, 'Traje', sk.player.costume, { '': 'Como en el paquete', ...COSTUMES }, v => edit('pcostume', () => { if (v) sk.player.costume = v; else delete sk.player.costume; }));
   const b = $('#lBlocks'); b.innerHTML = '';
   for (const [k, n] of [['wall', 'Muro'], ['crate', 'Bloque'], ['floor', 'Suelo (se repite por casilla)']])
     assetSlot(b, n, sk.blocks[k], ['image'], v => edit('blk' + k, () => { if (v) sk.blocks[k] = v; else delete sk.blocks[k]; }));
@@ -1240,51 +1265,13 @@ $('#aUpload').onclick = async () => {
   for (const f of files) if (await addAsset(f)) n++;
   if (n) { toast(`${n} asset(s) añadidos`); refreshAll(true); }
 };
-/* ---------- Caras sueltas: PNG con una marca de Frikibomber dentro ----------
-   Al exportar se añade al PNG un bloque de texto (tEXt «Frikibomber») con el nombre de la cara. Al importar,
-   con ese bloque o desde «Importar caras», la imagen se guarda como cara (tag 'face') y aparece en «Personajes». */
+/* ---------- Caras: PNG con una marca de Frikibomber dentro ----------
+   Las caras exportadas desde caras.html llevan un bloque de texto (tEXt «Frikibomber») con su nombre. Si se sube
+   aquí un PNG con ese bloque, se guarda como cara (tag 'face') y aparece en «Otras caras» de caras.html. */
 const FACE_PNG_KEY = 'Frikibomber';
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
-  return t;
-})();
-const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 const isPng = u => PNG_SIG.every((b, i) => u[i] === b);
 
-async function toPng(blob) {
-  const head = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
-  if (isPng(head)) return blob;
-  const bmp = await createImageBitmap(blob);
-  const c = new OffscreenCanvas(bmp.width, bmp.height);
-  c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
-  return c.convertToBlob({ type: 'image/png' });
-}
-async function pngWithFaceMeta(blob, meta) {
-  const buf = new Uint8Array(await (await toPng(blob)).arrayBuffer());
-  const dv = new DataView(buf.buffer);
-  // Quita una marca anterior para no duplicarla
-  const parts = [buf.subarray(0, 8)];
-  let at = 8, insertAfter = -1;
-  while (at + 8 <= buf.length) {
-    const len = dv.getUint32(at), type = String.fromCharCode(...buf.subarray(at + 4, at + 8)), end = at + 12 + len;
-    const isOurs = type === 'tEXt' && new TextDecoder('latin1').decode(buf.subarray(at + 8, at + 8 + len)).startsWith(FACE_PNG_KEY + '\0');
-    if (!isOurs) parts.push(buf.subarray(at, end));
-    if (type === 'IHDR') insertAfter = parts.length;
-    at = end;
-  }
-  // tEXt es latin-1: el JSON va con \\uXXXX para todo lo que no sea ASCII
-  const json = JSON.stringify(meta).replace(/[\u007f-￿]/g, ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
-  const data = new TextEncoder().encode(FACE_PNG_KEY + '\0' + json);
-  const chunk = new Uint8Array(12 + data.length), cv = new DataView(chunk.buffer);
-  cv.setUint32(0, data.length);
-  chunk.set([116, 69, 88, 116], 4); // 'tEXt'
-  chunk.set(data, 8);
-  cv.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
-  parts.splice(insertAfter, 0, chunk);
-  return new Blob(parts, { type: 'image/png' });
-}
 // Devuelve {tipo:'cara', nombre} si el PNG lleva la marca, o null
 async function readFaceMeta(file) {
   try {
@@ -1306,19 +1293,6 @@ async function readFaceMeta(file) {
   } catch {}
   return null;
 }
-async function exportFace(a) {
-  try {
-    const blob = await pngWithFaceMeta(a.blob, { tipo: 'cara', nombre: a.name, version: 1 });
-    downloadBlob(blob, `cara-${slug(a.name.replace(/^cara\s*·?\s*/i, '')) || 'frikibomber'}.png`);
-  } catch (e) { toast('No se pudo exportar la cara: ' + e.message); }
-}
-$('#aFaceImport').onclick = async () => {
-  const files = await pickFiles('image/png,image/webp,image/jpeg');
-  let n = 0;
-  for (const f of files) if (await addAsset(f, { face: true })) n++;
-  if (n) { toast(n === 1 ? 'Cara importada: ya aparece en «Personajes»' : `${n} caras importadas: ya aparecen en «Personajes»`); refreshAll(true); }
-};
-
 async function loadAssets() {
   assets = (await Store.listAssets().catch(() => [])).sort((a, b) => (b.created || 0) - (a.created || 0));
 }
@@ -1340,24 +1314,26 @@ function buildAssets() {
     const del = document.createElement('button'); del.className = 'mini'; del.innerHTML = ic('trash'); del.title = 'Borrar';
     del.onclick = () => deleteAsset(a);
     row.append(th, info);
-    if (a.tag === 'face') {
-      const dl = document.createElement('button'); dl.className = 'mini'; dl.innerHTML = ic('download'); dl.title = 'Descargar esta cara (PNG)';
-      dl.onclick = () => exportFace(a);
-      row.append(dl);
-    }
     row.append(del); box.appendChild(row);
   }
 }
 async function deleteAsset(a) {
   const levels = await Store.listLevels().catch(() => []);
   const others = levels.filter(l => l.id !== L.id && collectAssetIds(l.skins).has(a.id)).map(l => l.name);
-  const prof = await Store.getMeta('characters').catch(() => null);
-  const inProfile = collectAssetIds(prof || {}).has(a.id);
+  const P = await loadPacks().catch(() => null);
+  const packs = (P?.packs || []).filter(p => collectAssetIds(p).has(a.id)).map(p => `«${p.name}»`);
   let msg = `¿Borrar "${a.name}"?`;
   if (others.length) msg += `\nTambién lo usan: ${others.join(', ')} (volverán al aspecto por defecto).`;
-  if (inProfile) msg += '\nEs una cara elegida en «Personajes».';
+  if (packs.length) msg += `\nEs una cara de los paquetes ${packs.join(', ')}.`;
   if (!confirm(msg + '\nNo se puede deshacer.')) return;
   await Store.deleteAsset(a.id);
+  if (P && packs.length) {   // sacarla también de los paquetes de caras
+    for (const p of P.packs) {
+      p.faces = p.faces.filter(id => id !== a.id);
+      for (const s of [p.cast.player, ...Object.values(p.cast.enemies)]) if (s?.face === a.id) delete s.face;
+    }
+    await savePacks(P).catch(() => {});
+  }
   assets = assets.filter(x => x !== a);
   URL.revokeObjectURL(thumbs.get(a.id)); thumbs.delete(a.id);
   // Quita las referencias del nivel en edición

@@ -102,48 +102,15 @@
   #arBar{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 60px);display:flex;flex-direction:column;gap:6px;z-index:4}
   #arHint{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--panel);padding:14px 18px;border-radius:16px;
     font-weight:800;text-align:center;max-width:82vw;pointer-events:none;z-index:4;box-shadow:0 6px 20px rgba(0,0,0,.3)}
-  /* Personajes */
   .card.wide{max-width:520px}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:10px 0}
-  .tabs button{border:0;border-radius:999px;padding:8px 12px;background:#3a4478;color:#fff;font-weight:700;cursor:pointer;font-size:14px}
-  .tabs button.on{background:var(--accent);color:#1d1d1d}
-  .who{display:flex;gap:14px;align-items:center;text-align:left;background:var(--row);padding:10px;border-radius:16px}
-  #cardPreview{width:100px;height:100px;flex:none}
-  .whoInfo{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
-  .whoInfo small{opacity:.7}
-  .colorRow{display:flex;align-items:center;gap:8px;font-size:14px}
-  .colorRow input{width:48px;height:30px;border:0;background:none;padding:0;cursor:pointer}
-  .btn.small{padding:8px;font-size:14px;margin:0}
   .row2{display:flex;gap:8px}
   .row2 .btn{flex:1;margin:4px 0}
-  .opts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:14px;margin:8px 0}
-  .opts input{transform:scale(1.2);margin-right:4px}
-  .stageBox{position:relative;width:100%;max-width:300px;aspect-ratio:1;margin:8px auto 4px;border-radius:18px;overflow:hidden;
-    background:repeating-conic-gradient(#20264a 0 25%,#2a3160 0 50%) 0 0/24px 24px;touch-action:none;cursor:grab}
-  #cropStage,#camVideo{position:absolute;inset:0;width:100%;height:100%}
-  #camVideo{object-fit:cover;transform:scaleX(-1);display:none}
-  .busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,12,28,.75);font-weight:800;padding:20px;text-align:center}
-  .busy.on{display:flex}
-  #cropZoom{width:100%;max-width:300px}
-  .hint{font-size:13px;opacity:.7;margin:2px 0 6px}
-  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin-bottom:8px}
-  .gallery .empty{grid-column:1/-1;text-align:center}
   .btn:disabled{opacity:.4;cursor:default}
-  .gallery .face{position:relative;aspect-ratio:1;border-radius:14px;background:#323a68 center/cover no-repeat;cursor:pointer;border:3px solid transparent}
-  .gallery .face.on{border-color:var(--accent)}
-  .gallery .face button{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:0;background:#e63946;color:#fff;font-size:12px;cursor:pointer;line-height:24px;padding:0}
   /* Vista previa embebida en el editor (juego.html?preview=1) */
   body.preview .hud,body.preview .topbtns,body.preview #joy,body.preview #bombBtn,body.preview .overlay,body.preview #toast,body.preview #mxBanner{display:none!important}
   body.preview #c{cursor:grab}
   .card h1.logo span{font-weight:900;letter-spacing:2px;background:repeating-linear-gradient(180deg,#ff3fd0 0 5px,#ffd6f5 5px 7px);
     -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #5c0a4a)}
-  /* Estilo de cara y traje (Personajes) */
-  .styleRow{display:flex;align-items:center;gap:8px;margin:8px 0;text-align:left;font-size:14px}
-  .styleRow>span{width:44px;opacity:.8}
-  .seg{flex:1;display:flex;gap:4px;flex-wrap:wrap}
-  .seg button{flex:1;border:0;border-radius:10px;padding:7px 6px;background:#3a4478;color:#fff;font-weight:700;cursor:pointer;font-size:13px;white-space:nowrap}
-  .seg button.on{background:var(--accent);color:#1d1d1d}
-  #styleHint{display:block;font-size:12px;opacity:.7;margin:-2px 0 4px;text-align:left}
   /* Presentación del nivel */
   #intro{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;
     background:var(--panel);padding:18px 26px;border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.4);max-width:88vw;animation:introIn .35s ease-out}
@@ -218,7 +185,8 @@
     <p>Bomberman en 3D<span class="arOnly"> y en AR</span> · <i>«Si no funciona, no lo toques»</i></p>
     <button class="btn" id="btnPlayTest"><i data-ic="play"></i> Jugar nivel de prueba</button>
     <button class="btn sec" id="btnHelp"><i data-ic="help"></i> Cómo jugar</button>
-    <button class="btn sec" id="btnFaces"><i data-ic="smile"></i> Personajes y caras</button>
+    <button class="btn sec hidden" id="btnPack" title="Cambiar de paquete de caras"></button>
+    <a class="btn sec" href="caras.html" style="text-decoration:none"><i data-ic="smile"></i> Caras y paquetes</a>
     <a class="btn sec" href="editor.html" style="text-decoration:none"><i data-ic="tools"></i> Editor de niveles</a>
     <h2>Mis niveles</h2>
     <div class="list" id="levelList"></div>
@@ -291,55 +259,6 @@
     <button class="btn sec" id="arBack">Volver al juego</button>
   </div>
 </div>
-
-<!-- Personajes: creador de caras -->
-<div class="overlay hidden" id="faces">
-  <div class="card wide">
-    <h1><i data-ic="smile"></i> Personajes</h1>
-    <div class="tabs" id="faceTargets"></div>
-    <div class="who">
-      <canvas id="cardPreview" width="256" height="256"></canvas>
-      <div class="whoInfo">
-        <b id="whoName"></b><small id="whoDesc"></small>
-        <label class="colorRow">Color <input type="color" id="whoColor"></label>
-        <button class="btn sec small" id="btnFaceReset">Quitar cara</button>
-      </div>
-    </div>
-    <div class="styleRow"><span>Cara</span><div class="seg" id="faceStyleSeg"></div></div>
-    <small id="styleHint"></small>
-    <div class="styleRow" id="costumeRow"><span>Traje</span><div class="seg" id="costumeSeg"></div></div>
-    <h2>Nueva cara</h2>
-    <div class="row2">
-      <button class="btn" id="btnFaceCam"><i data-ic="camera"></i> Cámara</button>
-      <button class="btn sec" id="btnFacePhoto"><i data-ic="image"></i> Subir foto</button>
-    </div>
-    <div class="opts">
-      <label><input type="checkbox" id="optBg" checked> Quitar fondo</label>
-      <label><input type="checkbox" id="optBody"> Incluir cuello y ropa</label>
-    </div>
-    <div id="cropWrap" class="hidden">
-      <div class="stageBox" id="stageBox">
-        <video id="camVideo" playsinline muted></video>
-        <canvas id="cropStage" width="600" height="600"></canvas>
-        <div class="busy" id="cropBusy"></div>
-      </div>
-      <input type="range" id="cropZoom" min="0.4" max="2.5" step="0.01" value="1">
-      <p class="hint" id="cropHint">Arrastra para encuadrar · pellizca, usa la rueda o la barra para el zoom</p>
-      <div class="row2">
-        <button class="btn" id="btnCapture"><i data-ic="camera"></i> Capturar</button>
-        <button class="btn" id="btnFaceUse"><i data-ic="check"></i> Usar esta cara</button>
-        <button class="btn sec" id="btnFaceCancel">Cancelar</button>
-      </div>
-    </div>
-    <h2>Mis caras</h2>
-    <div class="gallery" id="faceGallery"></div>
-    <button class="btn sec" id="btnFaceZip"><i data-ic="folder"></i> Cargar caras desde un .zip</button>
-    <p class="hint">Un .zip con imágenes PNG (sueltas o en carpetas): cada imagen se añade como una cara. Mejor cuadradas y con el fondo transparente.</p>
-    <button class="btn sec" id="btnFacesBack">Volver</button>
-  </div>
-</div>
-<input type="file" id="photoIn" accept="image/*" hidden>
-<input type="file" id="zipIn" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 
 <div id="toast"></div>
 <div id="mxBanner">MX Dollars</div>
@@ -505,13 +424,38 @@ const iconsReady = Promise.all(Object.keys(ICONS).map(name => new Promise(res =>
 const iconImg = name => ICON_IMG[name];
 
 
-/* Perfil de personajes (caras/colores elegidos en la pantalla Personajes), en IndexedDB → meta 'characters'
-   { player: {face, color}, enemies: { wander: {face, color}, ... } } */
-async function loadProfile() {
-  const p = await Store.getMeta('characters').catch(() => null);
-  return { player: p?.player || {}, enemies: p?.enemies || {} };
+/* ---------- Paquetes de caras (se gestionan en caras.html), en IndexedDB → meta 'facePacks' ----------
+  { active: idDelPaqueteEnUso,
+    packs: [{ id, name, created, faces: [assetId…],
+              cast: { player: {face, color, faceStyle, costume}, enemies: { wander: {face, color, faceStyle}, chaser, bomber } } }] }
+  Las caras son assets con tag 'face'; una misma cara puede estar en varios paquetes. La primera vez, el reparto
+  antiguo (meta 'characters') y todas las caras pasan a «Mi paquete». */
+const emptyCast = () => ({ player: {}, enemies: {} });
+async function loadPacks() {
+  let P = await Store.getMeta('facePacks').catch(() => null);
+  if (P?.packs?.length) {
+    for (const p of P.packs) {
+      p.cast ??= emptyCast(); p.cast.player ??= {}; p.cast.enemies ??= {}; p.faces ??= []; p.name ??= 'Paquete';
+    }
+    if (!P.packs.some(p => p.id === P.active)) P.active = P.packs[0].id;
+    return P;
+  }
+  const old = await Store.getMeta('characters').catch(() => null);
+  const faces = (await Store.listAssets().catch(() => [])).filter(a => a.tag === 'face')
+    .sort((a, b) => (b.created || 0) - (a.created || 0)).map(a => a.id);
+  const pack = { id: uid('pack'), name: 'Mi paquete', created: Date.now(), faces,
+                 cast: { player: old?.player || {}, enemies: old?.enemies || {} } };
+  P = { active: pack.id, packs: [pack] };
+  await Store.setMeta('facePacks', P).catch(() => {});
+  return P;
 }
-const saveProfile = p => Store.setMeta('characters', p);
+const savePacks = P => Store.setMeta('facePacks', P);
+const activePack = P => P.packs.find(p => p.id === P.active) || P.packs[0];
+// Reparto del paquete en uso: { player: {face, color, faceStyle, costume}, enemies: { wander: {…}, … } }
+async function loadProfile() {
+  const c = activePack(await loadPacks()).cast;
+  return { player: c.player || {}, enemies: c.enemies || {} };
+}
 
 const enemyConfig = (L, type) => {
   const set = Object.entries(L.skins.enemies[type] || {}).filter(([, v]) => v !== undefined && v !== null && v !== '');
@@ -1138,7 +1082,7 @@ async function startLevel(raw, opts = {}) {
   const base = normalizeLevel(raw);
   const preview = !!opts.preview; // vista previa del editor: sin lógica de juego, lo oculto se ve en fantasma
   currentLevel = base;
-  // Caras y colores del perfil (pantalla Personajes); lo que fije el propio nivel tiene prioridad
+  // Caras y colores del paquete en uso (caras.html); lo que fije el propio nivel tiene prioridad
   const prof = await loadProfile();
   if (currentLevel !== base) return;
   const randomized = !preview && randomUpgrades();
@@ -2438,9 +2382,9 @@ function popup(html) { // html: sólo texto propio o escapado con esc()
 }
 
 function setScreen(name) {
-  for (const id of ['menu', 'pause', 'over', 'faces', 'arMenu', 'help']) $('#' + id).classList.toggle('hidden', id !== name);
-  document.body.classList.toggle('in-menu', name === 'menu' || name === 'faces' || name === 'help');
-  if (name === 'menu' || name === 'faces' || name === 'help') hideIntro();
+  for (const id of ['menu', 'pause', 'over', 'arMenu', 'help']) $('#' + id).classList.toggle('hidden', id !== name);
+  document.body.classList.toggle('in-menu', name === 'menu' || name === 'help');
+  if (name === 'menu' || name === 'help') hideIntro();
 }
 
 let toastTimer;
@@ -2465,8 +2409,25 @@ async function showMenu() {
   if (AR.mode) await exitAR();
   if (G && G.state !== 'over') G.state = 'menu';
   setScreen('menu');
-  await refreshLevelList();
+  await Promise.all([refreshLevelList(), refreshPackButton()]);
 }
+
+// Al volver de caras.html con «atrás» (página guardada en caché) el paquete puede haber cambiado
+addEventListener('pageshow', e => { if (e.persisted) refreshPackButton(); });
+/* Paquete de caras en uso (se crean y editan en caras.html): con varios, el botón del menú pasa al siguiente */
+async function refreshPackButton() {
+  const P = await loadPacks().catch(() => null);
+  $('#btnPack').classList.toggle('hidden', !P || P.packs.length < 2);
+  if (P) $('#btnPack').innerHTML = `${ic('smile')} Personajes: ${esc(activePack(P).name)}`;
+}
+$('#btnPack').onclick = async () => {
+  const P = await loadPacks();
+  const i = P.packs.findIndex(p => p.id === P.active);
+  P.active = P.packs[(i + 1) % P.packs.length].id;
+  await savePacks(P);
+  await refreshPackButton();
+  toast(`${ic('smile')} Personajes de «${esc(activePack(P).name)}»`, true);
+};
 
 async function refreshLevelList() {
   const list = $('#levelList');
@@ -2740,451 +2701,6 @@ $('#arExit').onclick = exitAR;
 // Que los toques en los controles no cuenten como "toque en la escena" de WebXR
 for (const el of ['#joy', '#bombBtn', '#arBar', '.topbtns', '.overlay'])
   document.querySelectorAll(el).forEach(n => n.addEventListener('beforexrselect', e => e.preventDefault()));
-
-/* =====================================================================
-   PERSONAJES: creador de caras (foto/cámara → quitar fondo → encuadre)
-   ===================================================================== */
-const FACE_TARGETS = {
-  player: { name: 'Jugador', desc: 'Tu personaje', color: PLAYER_COLOR },
-  ...Object.fromEntries(Object.entries(ENEMY_TYPES).map(([k, v]) => [k, { name: v.name, desc: 'Enemigo · ' + v.desc, color: v.color }])),
-};
-const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-// Segmentación multiclase: 0 fondo · 1 pelo · 2 piel del cuerpo · 3 piel de la cara · 4 ropa · 5 otros (gafas, gorros…)
-const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
-const CROP = { size: 600, x: 60, y: 60, w: 480, r: 71, out: 432 }; // zona de recorte = interior de la tarjeta
-
-const FS = { target: 'player', profile: null, src: null, cut: null, bbox: null, scale: 1, fit: 1, ox: 0, oy: 0, stream: null, mode: null, urls: [] };
-const stage = $('#cropStage'), stageBox = $('#stageBox'), camVideo = $('#camVideo');
-
-const faceSlot = (t = FS.target, create = false) => {
-  const p = FS.profile;
-  if (t === 'player') return p.player;
-  if (create) p.enemies[t] ??= {};
-  return p.enemies[t] || {};
-};
-const slotColor = (t = FS.target) => faceSlot(t).color || FACE_TARGETS[t].color;
-
-async function showFaces() {
-  FS.profile = await loadProfile();
-  setScreen('faces');
-  const tabs = $('#faceTargets');
-  tabs.innerHTML = '';
-  for (const [t, info] of Object.entries(FACE_TARGETS)) {
-    const b = document.createElement('button');
-    b.textContent = info.name; b.dataset.t = t;
-    b.onclick = () => selectTarget(t);
-    tabs.appendChild(b);
-  }
-  selectTarget(FS.target);
-}
-
-async function selectTarget(t) {
-  FS.target = t;
-  document.querySelectorAll('#faceTargets button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  $('#whoName').textContent = FACE_TARGETS[t].name;
-  $('#whoDesc').textContent = FACE_TARGETS[t].desc;
-  $('#whoColor').value = slotColor(t);
-  $('#costumeRow').classList.toggle('hidden', t !== 'player');
-  await updatePreview();
-  refreshGallery();
-}
-// Botones de estilo de cara y traje
-function segButtons(sel, options, current, onpick, icons = {}) {
-  const box = $(sel); box.innerHTML = '';
-  for (const [v, label] of Object.entries(options)) {
-    const b = document.createElement('button');
-    b.innerHTML = (icons[v] ? ic(icons[v]) + ' ' : '') + esc(label); b.classList.toggle('on', v === current);
-    b.onclick = async () => { await onpick(v); };
-    box.appendChild(b);
-  }
-}
-function refreshStyleButtons() {
-  const slot = faceSlot();
-  segButtons('#faceStyleSeg', FACE_STYLES, slot.faceStyle || 'card', async v => {
-    faceSlot(FS.target, true).faceStyle = v; await saveProfile(FS.profile); updatePreview();
-  }, FACE_STYLE_ICON);
-  segButtons('#costumeSeg', COSTUMES, slot.costume || DEFAULT_COSTUME, async v => {
-    FS.profile.player.costume = v; await saveProfile(FS.profile); updatePreview();
-  }, COSTUME_ICON);
-}
-
-async function updatePreview() {
-  const img = await loadAssetImage(faceSlot().face);
-  const x = $('#cardPreview').getContext('2d'), cut = faceSlot().faceStyle === 'cutout';
-  if (cut && img) {
-    x.clearRect(0, 0, 256, 256);
-    x.beginPath(); x.arc(128, 128, 120, 0, 7); x.fillStyle = slotColor(); x.globalAlpha = .45; x.fill(); x.globalAlpha = 1;
-    drawCutout(x, img);
-  } else drawFaceCard(x, img, slotColor(), FS.target);
-  $('#styleHint').textContent = !cut ? 'La cara va en una tarjeta sobre los hombros.'
-    : img ? 'La cara va recortada, grande y delante del cuerpo. Queda mejor con «Quitar fondo».'
-          : 'Elige o crea una cara: sin imagen se usa la tarjeta.';
-  refreshStyleButtons();
-  $('#btnFaceReset').disabled = !faceSlot().face;
-  if (FS.cut) renderStage();
-}
-
-async function assignFace(id) {
-  const slot = faceSlot(FS.target, true);
-  if (id) slot.face = id; else delete slot.face;
-  await saveProfile(FS.profile);
-  await updatePreview();
-  refreshGallery();
-}
-
-async function refreshGallery() {
-  const g = $('#faceGallery');
-  FS.urls.forEach(u => URL.revokeObjectURL(u)); FS.urls = [];
-  const faces = (await Store.listAssets()).filter(a => a.tag === 'face').sort((a, b) => b.created - a.created);
-  g.innerHTML = faces.length ? '' : '<div class="empty">Aún no has creado ninguna cara.</div>';
-  const current = faceSlot().face;
-  for (const a of faces) {
-    const url = URL.createObjectURL(a.blob); FS.urls.push(url);
-    const d = document.createElement('div');
-    d.className = 'face' + (a.id === current ? ' on' : '');
-    d.style.backgroundImage = `url(${url})`;
-    d.style.backgroundColor = slotColor();
-    d.title = 'Usar para ' + FACE_TARGETS[FS.target].name;
-    d.onclick = () => assignFace(a.id);
-    const del = document.createElement('button');
-    del.innerHTML = ic('close'); del.title = 'Borrar';
-    del.onclick = async ev => {
-      ev.stopPropagation();
-      if (!confirm('¿Borrar esta cara? No se puede deshacer.')) return;
-      await Store.deleteAsset(a.id);
-      // quitarla de cualquier personaje que la use
-      const p = FS.profile;
-      if (p.player.face === a.id) delete p.player.face;
-      for (const s of Object.values(p.enemies)) if (s.face === a.id) delete s.face;
-      await saveProfile(p);
-      updatePreview(); refreshGallery();
-    };
-    d.appendChild(del);
-    g.appendChild(d);
-  }
-}
-
-/* --- Cargar caras desde un .zip ---
-   Vale cualquier .zip con imágenes .png (también .jpg o .webp), en la raíz o en carpetas: cada imagen es una cara.
-   El nombre sale de la marca de Frikibomber que llevan las caras exportadas desde el editor (bloque tEXt
-   «Frikibomber» con {"tipo":"cara","nombre":…}) o, si no la tiene, del nombre del archivo.
-   Se ignoran otros archivos, las carpetas __MACOSX y los ocultos. Las imágenes de más de 1024 px se reducen. */
-const ZIP_FACES_MAX = 200;
-function faceMetaFromPng(u) {
-  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
-  if (!sig.every((b, i) => u[i] === b)) return null;
-  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
-  for (let at = 8; at + 8 <= u.length;) {
-    const len = dv.getUint32(at), type = String.fromCharCode(...u.subarray(at + 4, at + 8));
-    if (type === 'IDAT' || type === 'IEND') break;
-    if (type === 'tEXt') {
-      const txt = new TextDecoder('latin1').decode(u.subarray(at + 8, at + 8 + len));
-      if (txt.startsWith('Frikibomber\0')) {
-        try { const m = JSON.parse(txt.slice(12)); return m?.tipo === 'cara' ? m : null; } catch { return null; }
-      }
-    }
-    at += 12 + len;
-  }
-  return null;
-}
-async function fitFaceImage(blob) {
-  const bmp = await createImageBitmap(blob); // falla si no es una imagen válida
-  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
-  if (k === 1 && blob.size < 1.5e6) { bmp.close(); return blob; }
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
-  return new Promise(res => c.toBlob(res, 'image/png'));
-}
-async function importFacesZip(file) {
-  if (file.size > 100e6) return toast('El .zip pesa más de 100 MB');
-  toast('Leyendo el .zip…');
-  let zip;
-  try { zip = await (await loadJSZip()).loadAsync(file); }
-  catch (e) { return toast('No es un .zip válido'); }
-  const entries = Object.values(zip.files)
-    .filter(f => !f.dir && /\.(png|jpe?g|webp)$/i.test(f.name) && !/(^|\/)(__MACOSX\/|\.)/.test(f.name))
-    .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
-  if (!entries.length) return toast('El .zip no tiene imágenes .png');
-  // Para no duplicar: misma cara = mismo nombre y mismo tamaño
-  const have = new Set((await Store.listAssets()).filter(a => a.tag === 'face').map(a => a.name + '|' + a.blob.size));
-  const now = Date.now();
-  let added = 0, repeated = 0, bad = 0;
-  for (const [i, f] of entries.slice(0, ZIP_FACES_MAX).entries()) {
-    try {
-      const bytes = await f.async('uint8array');
-      const meta = faceMetaFromPng(bytes);
-      const mime = /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg';
-      const blob = await fitFaceImage(new Blob([bytes], { type: mime }));
-      const base = f.name.split('/').pop().replace(/\.[^.]+$/, '').replace(/^cara-/i, '').replace(/[_]+/g, ' ').trim();
-      const name = String(meta?.nombre || 'Cara · ' + (base || 'sin nombre')).slice(0, 40);
-      if (have.has(name + '|' + blob.size)) { repeated++; continue; }
-      have.add(name + '|' + blob.size);
-      // El primero del .zip queda el primero de la galería (se ordena de más nueva a más antigua)
-      await Store.putAsset({ id: uid('asset'), name, kind: 'image', mime: blob.type || mime, blob, tag: 'face', created: now - i });
-      added++;
-    } catch { bad++; }
-  }
-  await refreshGallery().catch(() => {});
-  const extra = [repeated && (repeated === 1 ? '1 ya estaba' : `${repeated} ya estaban`),
-                 bad && (bad === 1 ? '1 no era una imagen válida' : `${bad} no eran imágenes válidas`),
-                 entries.length > ZIP_FACES_MAX && `solo se cargan ${ZIP_FACES_MAX}`].filter(Boolean).join(' · ');
-  toast((added === 1 ? '1 cara añadida' : `${added} caras añadidas`) + (extra ? ` (${extra})` : ''));
-}
-$('#btnFaceZip').onclick = () => $('#zipIn').click();
-$('#zipIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFacesZip(f); };
-
-/* --- Fuentes: cámara o foto --- */
-function showCrop(mode) {
-  FS.mode = mode;
-  $('#cropWrap').classList.remove('hidden');
-  camVideo.style.display = mode === 'camera' ? 'block' : 'none';
-  $('#btnCapture').classList.toggle('hidden', mode !== 'camera');
-  for (const id of ['#btnFaceUse', '#cropZoom', '#cropHint']) $(id).classList.toggle('hidden', mode !== 'edit');
-  renderStage();
-  $('#cropWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-function closeCrop() {
-  stopCamera();
-  FS.src = FS.cut = FS.bbox = null; FS.mode = null;
-  $('#cropWrap').classList.add('hidden');
-}
-function stopCamera() {
-  FS.stream?.getTracks().forEach(t => t.stop());
-  FS.stream = null; camVideo.srcObject = null;
-}
-async function openCamera() {
-  stopCamera();
-  if (!navigator.mediaDevices?.getUserMedia) { toast('Este navegador no permite usar la cámara aquí (hace falta HTTPS).'); return; }
-  try {
-    FS.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
-  } catch (e) { toast('No se pudo abrir la cámara: ' + (e.message || e.name)); return; }
-  FS.cut = null;
-  camVideo.srcObject = FS.stream;
-  await camVideo.play().catch(() => {});
-  showCrop('camera');
-}
-function capture() {
-  const v = camVideo;
-  if (!v.videoWidth) return;
-  const c = document.createElement('canvas');
-  c.width = v.videoWidth; c.height = v.videoHeight;
-  const x = c.getContext('2d');
-  x.translate(c.width, 0); x.scale(-1, 1); // como en un espejo, igual que la vista previa
-  x.drawImage(v, 0, 0);
-  stopCamera();
-  setSource(c);
-}
-async function loadPhoto(file) {
-  let img = null;
-  try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-  catch { img = await blobToImage(file).catch(() => null); }
-  if (!img) { toast('No se pudo leer la imagen'); return; }
-  const k = Math.min(1, 1280 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  setSource(c);
-}
-async function setSource(c) {
-  FS.src = c;
-  showCrop('edit');
-  await processCut();
-}
-async function processCut() {
-  if (!FS.src) return;
-  const busy = $('#cropBusy');
-  FS.cut = FS.src; FS.bbox = null;
-  if ($('#optBg').checked) {
-    busy.textContent = segmenterP ? 'Quitando el fondo…' : 'Quitando el fondo… (la primera vez se descarga el modelo, unos 16 MB)';
-    busy.classList.add('on');
-    try {
-      const r = await removeBackground(FS.src, $('#optBody').checked);
-      FS.cut = r.canvas; FS.bbox = r.bbox;
-    } catch (e) {
-      console.warn('Quitar fondo:', e);
-      toast(e.userMessage || 'No se pudo quitar el fondo; se usa la foto tal cual.');
-    }
-    busy.classList.remove('on');
-  }
-  autoFit();
-}
-
-/* --- Quitar el fondo con MediaPipe (modelo cargado bajo demanda) --- */
-let segmenterP = null;
-function getSegmenter() {
-  return segmenterP ??= (async () => {
-    const { FilesetResolver, ImageSegmenter } = await import(`${MP_BASE}/vision_bundle.mjs`);
-    const files = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
-    const opts = delegate => ({ baseOptions: { modelAssetPath: MP_MODEL, delegate }, runningMode: 'IMAGE',
-                                outputCategoryMask: false, outputConfidenceMasks: true });
-    try { return await ImageSegmenter.createFromOptions(files, opts('GPU')); }
-    catch { return await ImageSegmenter.createFromOptions(files, opts('CPU')); }
-  })().catch(e => { segmenterP = null; throw e; });
-}
-
-async function removeBackground(src, keepBody) {
-  const seg = await getSegmenter();
-  const res = seg.segment(src);
-  try {
-    const masks = res.confidenceMasks;
-    const mw = masks[0].width, mh = masks[0].height;
-    // Cabeza = pelo + cara + accesorios; con cuerpo = todo menos el fondo
-    const layers = keepBody ? [masks[0].getAsFloat32Array()] : [1, 3, 5].map(i => masks[i].getAsFloat32Array());
-    const N = mw * mh, alpha = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
-      const a = keepBody ? 1 - layers[0][i] : layers[0][i] + layers[1][i] + layers[2][i];
-      alpha[i] = Math.min(1, Math.max(0, (a - 0.2) / 0.6));
-    }
-    // Quedarse solo con la mancha más grande (la cabeza/persona) y descartar motas sueltas
-    const label = new Int32Array(N), sizes = [0];
-    const stack = [];
-    for (let i = 0; i < N; i++) {
-      if (alpha[i] <= 0.5 || label[i]) continue;
-      const id = sizes.length; let n = 0;
-      label[i] = id; stack.push(i);
-      while (stack.length) {
-        const c = stack.pop(); n++;
-        const cx = c % mw;
-        for (const nb of [c - 1, c + 1, c - mw, c + mw]) {
-          if (nb < 0 || nb >= N || (nb === c - 1 && cx === 0) || (nb === c + 1 && cx === mw - 1)) continue;
-          if (alpha[nb] > 0.5 && !label[nb]) { label[nb] = id; stack.push(nb); }
-        }
-      }
-      sizes.push(n);
-    }
-    if (sizes.length < 2) throw Object.assign(new Error('sin persona'), { userMessage: 'No se ha encontrado ninguna cara en la foto; se usa tal cual.' });
-    const best = sizes.indexOf(Math.max(...sizes.slice(1)));
-    const md = new ImageData(mw, mh);
-    let minX = mw, minY = mh, maxX = -1, maxY = -1;
-    for (let i = 0; i < N; i++) {
-      if (label[i] && label[i] !== best) alpha[i] = 0;
-      md.data[i * 4 + 3] = alpha[i] * 255;
-      if (label[i] === best) {
-        const x = i % mw, y = (i / mw) | 0;
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
-      }
-    }
-    const mc = document.createElement('canvas');
-    mc.width = mw; mc.height = mh;
-    mc.getContext('2d').putImageData(md, 0, 0);
-    const out = document.createElement('canvas');
-    out.width = src.width; out.height = src.height;
-    const x = out.getContext('2d');
-    x.drawImage(src, 0, 0);
-    x.globalCompositeOperation = 'destination-in';
-    x.filter = 'blur(1.5px)'; // bordes suaves
-    x.drawImage(mc, 0, 0, out.width, out.height);
-    x.filter = 'none'; x.globalCompositeOperation = 'source-over';
-    const sx = out.width / mw, sy = out.height / mh;
-    return { canvas: out, bbox: { x: minX * sx, y: minY * sy, w: (maxX - minX + 1) * sx, h: (maxY - minY + 1) * sy } };
-  } finally {
-    if (res.close) res.close(); else res.confidenceMasks?.forEach(m => m.close());
-  }
-}
-
-/* --- Encuadre: arrastrar y hacer zoom --- */
-function autoFit() {
-  const C = CROP.w, c = CROP.size / 2;
-  const b = FS.bbox || { x: 0, y: 0, w: FS.cut.width, h: FS.cut.height };
-  const s = FS.bbox ? Math.min(C * 0.9 / b.h, C * 0.9 / b.w) : C / Math.min(b.w, b.h);
-  FS.scale = FS.fit = s;
-  FS.ox = c - (b.x + b.w / 2) * s;
-  FS.oy = c - (b.y + b.h / 2) * s + (FS.bbox ? C * 0.03 : 0);
-  $('#cropZoom').value = 1;
-  renderStage();
-}
-function zoomAt(ns, cx, cy) {
-  ns = Math.min(FS.fit * 2.5, Math.max(FS.fit * 0.4, ns));
-  FS.ox = cx - (cx - FS.ox) * ns / FS.scale;
-  FS.oy = cy - (cy - FS.oy) * ns / FS.scale;
-  FS.scale = ns;
-  $('#cropZoom').value = ns / FS.fit;
-  renderStage();
-}
-function renderStage() {
-  const x = stage.getContext('2d'), S = CROP.size;
-  x.clearRect(0, 0, S, S);
-  if (FS.mode === 'edit' && FS.cut) {
-    x.fillStyle = slotColor(); x.fillRect(0, 0, S, S);
-    x.drawImage(FS.cut, FS.ox, FS.oy, FS.cut.width * FS.scale, FS.cut.height * FS.scale);
-  }
-  // Oscurecer fuera de la zona que se verá en la tarjeta
-  roundRect(x, CROP.x, CROP.y, CROP.w, CROP.w, CROP.r);
-  x.rect(0, 0, S, S);
-  x.fillStyle = 'rgba(10,12,28,.62)'; x.fill('evenodd');
-  x.lineWidth = 4; x.strokeStyle = '#fff';
-  roundRect(x, CROP.x, CROP.y, CROP.w, CROP.w, CROP.r); x.stroke();
-}
-const stagePoint = e => {
-  const r = stageBox.getBoundingClientRect(), k = CROP.size / r.width;
-  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
-};
-const ptrs = new Map();
-let pinch = null;
-stageBox.addEventListener('pointerdown', e => {
-  if (FS.mode !== 'edit' || !FS.cut) return;
-  try { stageBox.setPointerCapture(e.pointerId); } catch { /* ignorar */ }
-  ptrs.set(e.pointerId, stagePoint(e));
-  if (ptrs.size === 2) {
-    const [a, b] = [...ptrs.values()];
-    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: FS.scale };
-  }
-});
-stageBox.addEventListener('pointermove', e => {
-  if (!ptrs.has(e.pointerId)) return;
-  const prev = ptrs.get(e.pointerId), p = stagePoint(e);
-  ptrs.set(e.pointerId, p);
-  if (ptrs.size === 1) { FS.ox += p.x - prev.x; FS.oy += p.y - prev.y; renderStage(); }
-  else if (ptrs.size === 2 && pinch) {
-    const [a, b] = [...ptrs.values()];
-    zoomAt(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
-  }
-});
-const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
-stageBox.addEventListener('pointerup', endPtr);
-stageBox.addEventListener('pointercancel', endPtr);
-stageBox.addEventListener('wheel', e => {
-  if (FS.mode !== 'edit' || !FS.cut) return;
-  e.preventDefault();
-  const p = stagePoint(e);
-  zoomAt(FS.scale * Math.exp(-e.deltaY * 0.0015), p.x, p.y);
-}, { passive: false });
-$('#cropZoom').oninput = e => zoomAt(FS.fit * +e.target.value, CROP.size / 2, CROP.size / 2);
-
-async function useFace() {
-  if (!FS.cut) return;
-  const out = document.createElement('canvas');
-  out.width = out.height = CROP.out;
-  const k = CROP.out / CROP.w;
-  out.getContext('2d').drawImage(FS.cut, (FS.ox - CROP.x) * k, (FS.oy - CROP.y) * k,
-    FS.cut.width * FS.scale * k, FS.cut.height * FS.scale * k);
-  const blob = await new Promise(r => out.toBlob(r, 'image/png'));
-  const id = uid('asset');
-  await Store.putAsset({ id, name: 'Cara · ' + FACE_TARGETS[FS.target].name, kind: 'image', mime: 'image/png', blob, tag: 'face', created: Date.now() });
-  closeCrop();
-  await assignFace(id);
-  toast(`${ic('check')} ¡Cara guardada!`, true);
-}
-
-$('#btnFaces').onclick = showFaces;
-$('#btnFacesBack').onclick = () => { closeCrop(); showMenu(); };
-$('#btnFaceCam').onclick = openCamera;
-$('#btnFacePhoto').onclick = () => $('#photoIn').click();
-$('#photoIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { stopCamera(); loadPhoto(f); } };
-$('#btnCapture').onclick = capture;
-$('#btnFaceUse').onclick = useFace;
-$('#btnFaceCancel').onclick = closeCrop;
-$('#btnFaceReset').onclick = () => assignFace(null);
-$('#optBg').onchange = processCut;
-$('#optBody').onchange = processCut;
-$('#whoColor').oninput = async e => {
-  faceSlot(FS.target, true).color = e.target.value;
-  await saveProfile(FS.profile);
-  updatePreview();
-  document.querySelectorAll('#faceGallery .face').forEach(d => d.style.backgroundColor = e.target.value);
-};
 
 /* =====================================================================
    7. BUCLE PRINCIPAL (setAnimationLoop → compatible con WebXR)

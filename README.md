@@ -6,6 +6,7 @@ Juego tipo Bomberman en 3D, jugable en AR, con caras personalizables a partir de
 Cada archivo HTML lleva su CSS y JS embebidos; Three.js se carga desde CDN.
 
 - `juego.html` — el juego.
+- `caras.html` — caras y paquetes de personajes: creador de caras (cámara o foto), repartos por temática, exportar/importar.
 - `editor.html` — editor de niveles: mapa 2D, vista previa 3D, reglas, aspecto (imágenes y modelos `.glb`) y gestor de assets.
 - `modelos/` — todos los modelos 3D (`.glb`) para retocarlos en Blender: personaje, bomba, llama, muro, bloque, objeto, llave y salida. Ver [modelos/LEEME.md](modelos/LEEME.md).
 
@@ -15,7 +16,7 @@ Cada archivo HTML lleva su CSS y JS embebidos; Three.js se carga desde CDN.
 python -m http.server 8765
 ```
 
-Abre <http://localhost:8765/juego.html> (o `editor.html`).
+Abre <http://localhost:8765/juego.html> (o `caras.html`, `editor.html`).
 También está publicado en <https://skymaker.github.io/FrikimalismoGAME/juego.html>. Para jugar en el móvil (y para la AR en Android) hace falta servirlo por HTTPS.
 
 El juego se pone a pantalla completa con el primer toque (se puede desactivar en el menú o en la pausa) y no deja ampliar con dos dedos.
@@ -71,12 +72,25 @@ se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evit
 - Cara en **tarjeta** (sobre los hombros) o **recortada** (sin marco, con borde de pegatina, grande y delante del cuerpo).
 - Trajes del jugador: básico, superhéroe (capa y emblema) y locutor (micrófono y chapa FM).
 - Enemigos y objetos con guiños a Frikimalismo FM: Opinólogo, Spoiler y Troll; MX Dollars (al cogerlos sale un aviso fugaz «MX Dollars» en grande).
-- Se elige en la pantalla «Personajes» del juego; cada nivel puede fijar los suyos desde el editor (Aspecto y Reglas).
-- «Cargar caras desde un .zip» (en «Personajes») añade de golpe todas las imágenes de un .zip:
-  - Cada `.png` (también `.jpg` o `.webp`) es una cara, en la raíz o en carpetas; se ignoran otros archivos, `__MACOSX` y ocultos.
-  - Lo ideal: cuadradas, unos 432 × 432 px (lo que genera el juego) y con fondo transparente. Más de 1024 px se reducen.
-  - Nombre: el que lleva dentro una cara exportada desde el editor o, si no, el del archivo (`Ana_Lopez.png` → «Cara · Ana Lopez»).
-  - No se duplican las que ya estaban (mismo nombre y tamaño). Hasta 200 imágenes por .zip.
+- Cada nivel puede fijar los suyos desde el editor (Aspecto y Reglas); lo que no fije sale del paquete de caras en uso.
+
+## Caras y paquetes (`caras.html`)
+
+- Un **paquete** es un reparto completo por temática (p. ej. «Frikimalismo FM», «Familia»): cara, color y estilo de cara
+  del jugador, Opinólogo, Spoiler y Troll (y el traje del jugador), más las caras sueltas del tema.
+- El juego usa el paquete **en uso** y cambia a todos los personajes a la vez. Se elige en `caras.html` o, si hay varios,
+  con el botón «Personajes: …» del menú del juego, que pasa al siguiente.
+- **Nueva cara**: cámara o foto, quitar el fondo con MediaPipe y encuadrar; se añade al paquete y al personaje elegido.
+- **Caras del paquete**: tocar una se la pone al personaje elegido; con el lápiz se renombra, se descarga como PNG o se
+  quita del paquete. En «Otras caras» están las de los demás paquetes y las sueltas: tocar una la añade.
+  Una cara puede estar en varios paquetes; borrar un paquete no borra sus caras.
+- **Exportar** un paquete genera `<nombre>.caras.zip` con `paquete.json` (reparto) y `caras/*.png`. **Importar** lo
+  recupera entero como un paquete nuevo; un .zip cualquiera de imágenes también vale (paquete con el nombre del .zip).
+  - Cada PNG exportado lleva dentro una marca (bloque tEXt «Frikibomber» con nombre e id): al importar en otro navegador
+    conserva el nombre y no se duplica la que ya estaba (mismo id, o mismo nombre y tamaño).
+  - Imágenes `.png` (también `.jpg` o `.webp`), en la raíz o en carpetas; se ignoran `__MACOSX` y ocultos. Lo ideal:
+    cuadradas, unos 432 × 432 px y con fondo transparente. Más de 1024 px se reducen. Hasta 200 por .zip.
+- Se guarda en IndexedDB (`meta 'facePacks'`). La primera vez, el reparto anterior y todas las caras pasan a «Mi paquete».
 
 ## Editor
 
@@ -85,8 +99,9 @@ se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evit
 - **Mapa**: tamaño (5–41), patrón clásico, bloques al azar, esconder objetos bajo bloques.
 - **Reglas**: objetivo, tiempo, vidas, bombas, alcance, velocidad… y ajustes por tipo de enemigo.
 - **Aspecto** y **Assets**: caras, colores y texturas o modelos `.glb` propios del nivel.
-- **Caras sueltas**: en Assets, cada cara se descarga sola como PNG (con su nombre guardado dentro) y «Importar caras» las añade en otro navegador o dispositivo; aparecen en «Personajes» del juego. Un PNG cualquiera también vale como cara.
+- Las caras se gestionan en `caras.html` (enlace en Assets). Un PNG exportado desde allí que se suba en Assets se guarda como cara.
 - **Probar** guarda el nivel y lo abre en `juego.html?level=<id>`. Deshacer/rehacer con Ctrl+Z / Ctrl+Y y guardar con Ctrl+S.
 - La vista 3D es `juego.html?preview=1` dentro de un iframe (mismo motor que el juego).
 - Los iconos son SVG propios (sin emojis), definidos en el objeto `ICONS` de la capa de datos.
-- La capa de datos (formato de nivel, IndexedDB, `.zip`) está copiada en los dos archivos: si cambia, hay que mantenerlas iguales.
+- La capa de datos (formato de nivel, IndexedDB, `.zip`, paquetes de caras) está copiada en `juego.html`, `editor.html` y `caras.html`
+  (esta, además, con el dibujo de las caras y el creador): si cambia, hay que mantenerlas iguales.
