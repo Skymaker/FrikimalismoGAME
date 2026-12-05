@@ -16,7 +16,7 @@ python -m http.server 8765
 ```
 
 Abre <http://localhost:8765/juego.html> (o `editor.html`).
-También está publicado en <https://skymaker.github.io/FrikimalismoGAME/juego.html>. Para jugar en el móvil (y para la AR) hace falta servirlo por HTTPS.
+También está publicado en <https://skymaker.github.io/FrikimalismoGAME/juego.html>. Para jugar en el móvil (y para la AR en Android) hace falta servirlo por HTTPS.
 
 El juego se pone a pantalla completa con el primer toque (se puede desactivar en el menú o en la pausa) y no deja ampliar con dos dedos.
 En iPhone el navegador no permite la pantalla completa: hay que usar «Compartir → Añadir a pantalla de inicio» (`manifest.webmanifest`).
@@ -33,7 +33,7 @@ Todas las fases están hechas:
 3. Items y power-ups, llave y puerta de salida (skins por imagen o `.glb`)
 4. Enemigos configurables (vagabundo, perseguidor, bombardero)
 5. Caras desde foto o cámara (quitar fondo con MediaPipe + encuadre)
-6. AR: WebXR sobre superficies (Android) e imagen marcador con MindAR (iPhone y resto)
+6. AR: WebXR sobre superficies (solo Android compatible)
 7. Editor de niveles
 8. Nivel de prueba diseñado a mano y pulido: presentación con el objetivo, récords por nivel, resumen al acabar, sonido sí/no y pantalla «Cómo jugar»
 
@@ -42,12 +42,16 @@ Todas las fases están hechas:
 - Al morir se pierden todas las mejoras (bombas, alcance, velocidad, patada y atravesar). Cada nivel puede desactivarlo en Reglas.
 - Opción «Mejoras: aleatorias en cada partida» en el menú y en la pausa: reparte las mismas mejoras del nivel en bloques al azar cada vez que se juega.
 
-## AR con marcador
+## Realidad aumentada
 
-El marcador es el logo de Frikimalismo FM en blanco y negro, centrado, rodeado de formas negras sueltas (cuadrados, triángulos, aros, cruces, estrellas…), con un marco grueso y una esquina negra que indica cuál es «arriba». Las formas no son decoración: el logo solo tiene pocos puntos reconocibles y sin ellas la cámara del iPhone no llega a encontrarlo.
+Solo en móviles Android compatibles (Chrome con ARCore), con WebXR: el tablero se coloca sobre el suelo o una mesa.
+En el resto de dispositivos (iPhone incluido) el botón de AR no aparece y se juega en 3D normal.
 
-En iPhone el detector se vuelve a preparar si la cámara cambia de medidas (al girar el móvil), y el fondo ocupa siempre la pantalla entera aunque la barra de Safari se pliegue.
-Se ve y se descarga en el juego (AR → «Ver marcador»), en PDF A4 listo para imprimir (18 cm, sin librerías) o en PNG. El marcador va ya compilado en `marcador.mind` (MindAR 1.2.5), así que no hay que esperar a que se prepare. Si se cambia el dibujo de `drawMarker`, hay que volver a generar ese archivo. Solo si no se puede descargar (por ejemplo, abriendo el HTML como archivo local) se compila en el navegador.
+## Enemigos
+
+Los enemigos no saben dónde están las bombas: solo se apartan de las que ven. Ven una bomba si está en su campo de visión
+(120°, hacia donde miran), a menos de 10 casillas y sin muros ni bloques en medio; también las suyas y aquellas con las que
+se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evitan siempre.
 
 ## Personajes
 
