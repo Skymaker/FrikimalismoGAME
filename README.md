@@ -7,7 +7,7 @@ Cada archivo HTML lleva su CSS y JS embebidos; Three.js se carga desde CDN.
 
 - `juego.html` — el juego.
 - `editor.html` — editor de niveles: mapa 2D, vista previa 3D, reglas, aspecto (imágenes y modelos `.glb`) y gestor de assets.
-- `modelos/` — todos los modelos 3D (`.glb`) para retocarlos en Blender: personaje, bomba, llama, muro, bloque, objeto y salida. Ver [modelos/LEEME.md](modelos/LEEME.md).
+- `modelos/` — todos los modelos 3D (`.glb`) para retocarlos en Blender: personaje, bomba, llama, muro, bloque, objeto, llave y salida. Ver [modelos/LEEME.md](modelos/LEEME.md).
 
 ## Probar en local
 
@@ -53,6 +53,12 @@ La salida es un anillo tipo Stargate (`modelos/salida.glb`, modelo propio de 19 
 entre dos muros arriba y abajo empieza girada 45°. Cerrada, el anillo está vacío y las luces apagadas; al abrirse, sale del
 centro un remolino de olas azules. Con una imagen propia del nivel, la imagen gira dentro del anillo; un `.glb` propio
 sustituye al anillo.
+
+## Llave
+
+La llave es un ZPM propio (`modelos/llave.glb`, 20 KB, sin texturas) con los colores de una vidriera: ámbar, verde y
+rojo con líneas de plomo y la tapa en flor. Flota, gira y brilla con un halo ámbar que late, para que destaque entre los
+bloques. Bloqueada (mientras quedan enemigos) se ve semitransparente y sin brillo.
 
 ## Enemigos
 

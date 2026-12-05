@@ -945,7 +945,8 @@ async function buildLooks(L) {
         looks[type] = { face, rim }; disp.push(tex, face, rim); continue;
       }
     }
-    if (type !== 'exit') looks[type] = defaultLook(type);
+    if (type === 'key') looks.key = { zpm: true };          // la llave por defecto es el ZPM de modelos/llave.glb
+    else if (type !== 'exit') looks[type] = defaultLook(type);
   }
   looks.exit ??= {};
   return { looks, disp };
@@ -954,7 +955,8 @@ async function buildLooks(L) {
 function makeItemMesh(type) {
   const look = G.looks[type];
   const g = new THREE.Group(), spin = new THREE.Group();
-  if (look.model) { spin.add(look.model.clone(true)); spin.userData.baseY = 0.1; }
+  if (look.zpm) { addZpm(g, spin); spin.userData.baseY = 0.1; }
+  else if (look.model) { spin.add(look.model.clone(true)); spin.userData.baseY = 0.1; }
   else {
     // Ficha de modelos/objeto.glb: el material 'cara' lleva el dibujo de cada tipo y 'borde' su color
     const t = MODELS.objeto.clone(true);
@@ -970,6 +972,45 @@ function makeItemMesh(type) {
   g.add(spin);
   g.userData.spin = spin;
   return g;
+}
+
+/* ---------- Llave: ZPM (modelos/llave.glb) que brilla para destacar ---------- */
+// Halo ámbar siempre de cara a la cámara; el ZPM y el halo laten despacio (ver updateItems)
+const ZPM_HALO = canvasTex(128, 128, x => {
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,200,90,0.7)'); g.addColorStop(0.25, 'rgba(255,160,40,0.45)');
+  g.addColorStop(0.6, 'rgba(255,120,20,0.15)'); g.addColorStop(1, 'rgba(255,100,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+});
+const ZPM_SIZE = 0.62;
+function addZpm(g, spin) {
+  const tpl = MODELS.llave;
+  const box = new THREE.Box3().setFromObject(tpl), dim = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const m = tpl.clone(true);
+  m.position.set(-c.x, -box.min.y, -c.z);
+  const holder = new THREE.Group(); holder.add(m);
+  holder.scale.setScalar(ZPM_SIZE / Math.max(dim.x, dim.y, dim.z, 1e-6));
+  // Materiales propios (para que el latido no afecte a otras copias) y su brillo de partida
+  const mats = [];
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = [].concat(o.material).length > 1 ? o.material.map(mt => mt.clone()) : o.material.clone();
+    [].concat(o.material).forEach(mt => { mt.userData.baseEmissive = mt.emissiveIntensity ?? 1; mats.push(mt); });
+  });
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: ZPM_HALO, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending }));
+  halo.position.y = ZPM_SIZE / 2; halo.renderOrder = -1;
+  spin.add(holder, halo);
+  g.userData.zpm = { halo, mats };
+}
+function updateZpm(it, t) {
+  const z = it.mesh.userData.zpm;
+  if (!z) return;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + it.x);
+  z.halo.visible = !it.locked;
+  z.halo.scale.setScalar(1.15 + pulse * 0.25);
+  z.halo.material.opacity = 0.35 + pulse * 0.25;
+  for (const mt of z.mats) mt.emissiveIntensity = mt.userData.baseEmissive * (it.locked ? 0.3 : 1 + pulse * 0.5);
 }
 
 // Versión "fantasma" (semitransparente) de un objeto: p. ej. la llave bloqueada
@@ -1289,7 +1330,7 @@ function emblemMat(kind) {
    Si un archivo no se puede cargar (p. ej. abriendo el HTML como archivo local), se usa la versión hecha
    con código de PROC_MODELS, que es también la que se exportó para crear los .glb.
    ===================================================================== */
-const MODEL_NAMES = ['personaje', 'bomba', 'llama', 'muro', 'bloque', 'objeto', 'salida'];
+const MODEL_NAMES = ['personaje', 'bomba', 'llama', 'muro', 'bloque', 'objeto', 'salida', 'llave'];
 const MODELS = {};
 // Blender añade sufijos como «.001» al duplicar y el cargador quita los puntos: se ignoran al comparar
 const normName = s => String(s || '').toLowerCase().replace(/[._]?\d+$/, '');
@@ -1344,6 +1385,15 @@ const PROC_MODELS = (() => {
       const outer = mesh('llama_fuera', GEO.flame, MAT.flameOuter);
       outer.add(mesh('nucleo', GEO.flame, MAT.flameInner, { scale: [0.6, 0.7, 0.6] }));
       return group('llama', outer);
+    },
+    llave: () => {
+      // ZPM sencillo (por si no se puede cargar modelos/llave.glb)
+      const ambar = new THREE.MeshStandardMaterial({ name: 'ambar', color: 0xed9419, emissive: 0xf28c14, emissiveIntensity: .55, flatShading: true });
+      const plomo = new THREE.MeshStandardMaterial({ name: 'plomo', color: 0x1a1a1c, flatShading: true });
+      return group('llave',
+        mesh('zpm', new THREE.CylinderGeometry(0.235, 0.06, 0.78, 12).translate(0, 0.39, 0), ambar),
+        mesh('cuello', new THREE.CylinderGeometry(0.25, 0.245, 0.03, 12).translate(0, 0.795, 0), plomo),
+        mesh('tapa', new THREE.CylinderGeometry(0.29, 0.29, 0.1, 12).translate(0, 0.86, 0), ambar));
     },
     objeto: () => group('objeto',
       mesh('cara_delante', GEO.tokenFront, token), mesh('cara_detras', GEO.tokenBack, token), mesh('canto', GEO.tokenRim, rim)),
@@ -1667,6 +1717,7 @@ function updateItems(dt) {
     const s = Math.min(1, it.revealT * 4);
     it.mesh.scale.setScalar(s < 1 ? 1 - Math.pow(1 - s, 3) * Math.cos(s * 6) : 1);
     if (it.type === 'key') {
+      updateZpm(it, t);
       const locked = keyLocked;
       if (locked !== it.locked) {
         it.locked = locked; setGhost(it.mesh, locked);

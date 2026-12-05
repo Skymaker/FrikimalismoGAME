@@ -13,6 +13,7 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 | `muro.glb`       | Muro fijo                                                     |
 | `bloque.glb`     | Bloque que se rompe                                           |
 | `objeto.glb`     | Ficha de los objetos (monedas, mejoras, llave…)               |
+| `llave.glb`      | Llave: ZPM con vidriera ámbar, verde y roja (20 KB, sin texturas) |
 | `salida.glb`     | Salida: anillo tipo Stargate con chevrones (19 KB, sin texturas) |
 
 ## Reglas generales
@@ -51,6 +52,12 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 ### objeto.glb
 - Ficha centrada en el origen (el juego la levanta y la hace girar).
 - Material `cara`: el juego pone el dibujo de cada objeto. Material `borde`: se pinta del color de cada objeto.
+
+### llave.glb
+- ZPM de pie, con la base a ras de suelo. El juego lo escala a 0,62 de alto, lo hace flotar y girar, le pone un halo
+  ámbar y hace latir el brillo (la luz propia, *emisión*, de todos sus materiales).
+- Materiales `ambar`, `verde`, `rojo`, `centro` (con brillo propio) y `plomo` (las líneas oscuras de la vidriera).
+- Sin texturas ni normales, como la salida. Un nivel puede cambiarla por una imagen o un `.glb` propio desde el editor.
 
 ### salida.glb
 - De pie, mirando a +Z, con el centro del anillo a media altura (mide 1 casilla de ancho). El juego la hace girar despacio.
