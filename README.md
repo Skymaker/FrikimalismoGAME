@@ -61,6 +61,7 @@ Se ve y se descarga en el juego (AR → «Ver marcador»), en PDF A4 listo para 
 - **Mapa**: tamaño (5–41), patrón clásico, bloques al azar, esconder objetos bajo bloques.
 - **Reglas**: objetivo, tiempo, vidas, bombas, alcance, velocidad… y ajustes por tipo de enemigo.
 - **Aspecto** y **Assets**: caras, colores y texturas o modelos `.glb` propios del nivel.
+- **Caras sueltas**: en Assets, cada cara se descarga sola como PNG (con su nombre guardado dentro) y «Importar caras» las añade en otro navegador o dispositivo; aparecen en «Personajes» del juego. Un PNG cualquiera también vale como cara.
 - **Probar** guarda el nivel y lo abre en `juego.html?level=<id>`. Deshacer/rehacer con Ctrl+Z / Ctrl+Y y guardar con Ctrl+S.
 - La vista 3D es `juego.html?preview=1` dentro de un iframe (mismo motor que el juego).
 - Los iconos son SVG propios (sin emojis), definidos en el objeto `ICONS` de la capa de datos.

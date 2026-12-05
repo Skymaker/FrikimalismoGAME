@@ -209,7 +209,9 @@
 
     <section class="panel hidden" id="p-assets">
       <button class="btn main" id="aUpload"><i data-ic="upload"></i> Subir imágenes o modelos .glb</button>
+      <button class="btn" id="aFaceImport"><i data-ic="smile"></i> Importar caras (.png)</button>
       <p class="hint">Se guardan en este navegador y viajan dentro del .zip al exportar un nivel que los use. Las caras creadas en el juego también aparecen aquí.</p>
+      <p class="hint">Cada <b>cara</b> se puede descargar sola como PNG (botón <i data-ic="download"></i>) e importar en otro navegador o dispositivo: aparecerá en la pantalla «Personajes» del juego.</p>
       <div class="assets" id="aList"></div>
     </section>
   </aside>
@@ -1190,18 +1192,24 @@ async function shrinkImage(file) {
   const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
   return c.convertToBlob({ type, quality: 0.9 });
 }
-async function addAsset(file) {
+// opts.face: guardarla como cara aunque no lleve la marca de Frikibomber
+async function addAsset(file, opts = {}) {
   try {
     const isGlb = /\.glb$/i.test(file.name) || file.type === 'model/gltf-binary';
+    if (opts.face && isGlb) throw new Error(`"${file.name}": una cara tiene que ser una imagen`);
     if (!isGlb && !file.type.startsWith('image/')) throw new Error(`"${file.name}": sólo imágenes o .glb`);
+    const faceMeta = isGlb ? null : await readFaceMeta(file);
     if (isGlb) {
       const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
       if (String.fromCharCode(...head) !== 'glTF') throw new Error(`"${file.name}" no es un .glb válido`);
       if (file.size > 20e6) throw new Error(`"${file.name}" pesa más de 20 MB`);
     }
     const blob = isGlb ? new Blob([file], { type: 'model/gltf-binary' }) : await shrinkImage(file);
-    const a = { id: uid('asset'), name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'asset',
-                kind: isGlb ? 'glb' : 'image', mime: blob.type || file.type, blob, created: Date.now() };
+    const fileName = file.name.replace(/\.[^.]+$/, '');
+    const isFace = !!(faceMeta || opts.face);
+    const name = String(faceMeta?.nombre || (isFace ? 'Cara · ' + fileName.replace(/^cara-/i, '') : fileName)).slice(0, 40) || 'asset';
+    const a = { id: uid('asset'), name, kind: isGlb ? 'glb' : 'image', mime: blob.type || file.type, blob, created: Date.now() };
+    if (isFace) a.tag = 'face';
     await Store.putAsset(a);
     assets.unshift(a);
     return a;
@@ -1213,6 +1221,85 @@ $('#aUpload').onclick = async () => {
   for (const f of files) if (await addAsset(f)) n++;
   if (n) { toast(`${n} asset(s) añadidos`); refreshAll(true); }
 };
+/* ---------- Caras sueltas: PNG con una marca de Frikibomber dentro ----------
+   Al exportar se añade al PNG un bloque de texto (tEXt «Frikibomber») con el nombre de la cara. Al importar,
+   con ese bloque o desde «Importar caras», la imagen se guarda como cara (tag 'face') y aparece en «Personajes». */
+const FACE_PNG_KEY = 'Frikibomber';
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
+const isPng = u => PNG_SIG.every((b, i) => u[i] === b);
+
+async function toPng(blob) {
+  const head = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+  if (isPng(head)) return blob;
+  const bmp = await createImageBitmap(blob);
+  const c = new OffscreenCanvas(bmp.width, bmp.height);
+  c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+  return c.convertToBlob({ type: 'image/png' });
+}
+async function pngWithFaceMeta(blob, meta) {
+  const buf = new Uint8Array(await (await toPng(blob)).arrayBuffer());
+  const dv = new DataView(buf.buffer);
+  // Quita una marca anterior para no duplicarla
+  const parts = [buf.subarray(0, 8)];
+  let at = 8, insertAfter = -1;
+  while (at + 8 <= buf.length) {
+    const len = dv.getUint32(at), type = String.fromCharCode(...buf.subarray(at + 4, at + 8)), end = at + 12 + len;
+    const isOurs = type === 'tEXt' && new TextDecoder('latin1').decode(buf.subarray(at + 8, at + 8 + len)).startsWith(FACE_PNG_KEY + '\0');
+    if (!isOurs) parts.push(buf.subarray(at, end));
+    if (type === 'IHDR') insertAfter = parts.length;
+    at = end;
+  }
+  // tEXt es latin-1: el JSON va con \\uXXXX para todo lo que no sea ASCII
+  const json = JSON.stringify(meta).replace(/[\u007f-￿]/g, ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+  const data = new TextEncoder().encode(FACE_PNG_KEY + '\0' + json);
+  const chunk = new Uint8Array(12 + data.length), cv = new DataView(chunk.buffer);
+  cv.setUint32(0, data.length);
+  chunk.set([116, 69, 88, 116], 4); // 'tEXt'
+  chunk.set(data, 8);
+  cv.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
+  parts.splice(insertAfter, 0, chunk);
+  return new Blob(parts, { type: 'image/png' });
+}
+// Devuelve {tipo:'cara', nombre} si el PNG lleva la marca, o null
+async function readFaceMeta(file) {
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    if (!isPng(buf)) return null;
+    const dv = new DataView(buf.buffer);
+    for (let at = 8; at + 8 <= buf.length;) {
+      const len = dv.getUint32(at), type = String.fromCharCode(...buf.subarray(at + 4, at + 8));
+      if (type === 'IDAT' || type === 'IEND') break;
+      if (type === 'tEXt') {
+        const txt = new TextDecoder('latin1').decode(buf.subarray(at + 8, at + 8 + len));
+        if (txt.startsWith(FACE_PNG_KEY + '\0')) {
+          const meta = JSON.parse(txt.slice(FACE_PNG_KEY.length + 1));
+          return meta?.tipo === 'cara' ? meta : null;
+        }
+      }
+      at += 12 + len;
+    }
+  } catch {}
+  return null;
+}
+async function exportFace(a) {
+  try {
+    const blob = await pngWithFaceMeta(a.blob, { tipo: 'cara', nombre: a.name, version: 1 });
+    downloadBlob(blob, `cara-${slug(a.name.replace(/^cara\s*·?\s*/i, '')) || 'frikibomber'}.png`);
+  } catch (e) { toast('No se pudo exportar la cara: ' + e.message); }
+}
+$('#aFaceImport').onclick = async () => {
+  const files = await pickFiles('image/png,image/webp,image/jpeg');
+  let n = 0;
+  for (const f of files) if (await addAsset(f, { face: true })) n++;
+  if (n) { toast(n === 1 ? 'Cara importada: ya aparece en «Personajes»' : `${n} caras importadas: ya aparecen en «Personajes»`); refreshAll(true); }
+};
+
 async function loadAssets() {
   assets = (await Store.listAssets().catch(() => [])).sort((a, b) => (b.created || 0) - (a.created || 0));
 }
@@ -1233,7 +1320,13 @@ function buildAssets() {
     info.append(nm, sm);
     const del = document.createElement('button'); del.className = 'mini'; del.innerHTML = ic('trash'); del.title = 'Borrar';
     del.onclick = () => deleteAsset(a);
-    row.append(th, info, del); box.appendChild(row);
+    row.append(th, info);
+    if (a.tag === 'face') {
+      const dl = document.createElement('button'); dl.className = 'mini'; dl.innerHTML = ic('download'); dl.title = 'Descargar esta cara (PNG)';
+      dl.onclick = () => exportFace(a);
+      row.append(dl);
+    }
+    row.append(del); box.appendChild(row);
   }
 }
 async function deleteAsset(a) {
