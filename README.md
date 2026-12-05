@@ -57,7 +57,7 @@ se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evit
 
 - Cara en **tarjeta** (sobre los hombros) o **recortada** (sin marco, con borde de pegatina, grande y delante del cuerpo).
 - Trajes del jugador: básico, superhéroe (capa y emblema) y locutor (micrófono y chapa FM).
-- Enemigos y objetos con guiños a Frikimalismo FM: Opinólogo, Spoiler y Troll; MX Dollars y Discos de oro.
+- Enemigos y objetos con guiños a Frikimalismo FM: Opinólogo, Spoiler y Troll; MX Dollars (al cogerlos sale un aviso fugaz «MX Dollars» en grande).
 - Se elige en la pantalla «Personajes» del juego; cada nivel puede fijar los suyos desde el editor (Aspecto y Reglas).
 - «Cargar caras desde un .zip» (en «Personajes») añade de golpe todas las imágenes de un .zip:
   - Cada `.png` (también `.jpg` o `.webp`) es una cara, en la raíz o en carpetas; se ignoran otros archivos, `__MACOSX` y ocultos.

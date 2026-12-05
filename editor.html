@@ -283,7 +283,6 @@ const DEFAULT_RULES = {
 /* Catálogo de items. 'burns': la llama lo destruye si está al descubierto */
 const ITEM_TYPES = {
   coin:   { name: 'MX Dollar',         icon: 'cash', color: '#8ac926', points: 100, burns: false },
-  gem:    { name: 'Disco de oro',      icon: 'disc', color: '#ffd166', points: 500, burns: false },
   bomb:   { name: '+1 bomba',          icon: 'bomb', color: '#3a86ff', points: 50,  burns: true },
   fire:   { name: '+1 alcance',        icon: 'fire', color: '#ff6b35', points: 50,  burns: true },
   speed:  { name: 'Velocidad',         icon: 'shoe', color: '#06d6a0', points: 50,  burns: true },
@@ -455,8 +454,10 @@ function normalizeLevel(raw) {
   L.enemies = Array.isArray(L.enemies)
     ? L.enemies.filter(e => inside(e) && ENEMY_TYPES[e.type]).map(e => ({ type: e.type, x: e.x, y: e.y })) : [];
   const items = new Map(); // como mucho un item por casilla
-  for (const it of Array.isArray(L.items) ? L.items : [])
-    if (inside(it) && ITEM_TYPES[it.type]) items.set(it.x + ',' + it.y, { type: it.type, x: it.x, y: it.y });
+  for (const it of Array.isArray(L.items) ? L.items : []) {
+    const type = it.type === 'gem' ? 'coin' : it.type; // los antiguos Discos de oro pasan a ser MX Dollars
+    if (inside(it) && ITEM_TYPES[type]) items.set(it.x + ',' + it.y, { type, x: it.x, y: it.y });
+  }
   L.items = [...items.values()];
   L.exit = inside(L.exit) ? { x: L.exit.x, y: L.exit.y } : null;
   const s = L.skins || {};
@@ -590,9 +591,10 @@ function makeTestLevel() {
     ...at('fire', [[1, 3], [9, 3], [5, 9]]),
     ...at('speed', [[10, 1], [3, 11]]),
     ...at('kick', [[13, 5]]), ...at('pass', [[8, 11]]), ...at('shield', [[6, 3]]), ...at('life', [[1, 7]]),
-    ...at('gem', [[3, 7], [11, 5]]),
-    ...at('coin', [[4, 3], [10, 3], [4, 9], [10, 9], [13, 7], [1, 5]]),   // escondidas
-    ...at('coin', [[2, 1], [7, 3], [7, 9], [12, 11]]),                    // a la vista
+    ...at('coin', [[4, 3], [10, 3], [4, 9], [10, 9], [13, 7], [1, 5],     // escondidas
+                   [6, 1], [8, 1], [2, 3], [12, 3], [6, 11], [10, 11]]),
+    ...at('coin', [[2, 1], [7, 3], [7, 9], [12, 11],                      // a la vista
+                   [3, 7], [11, 5], [7, 5], [7, 7]]),
   ];
   return normalizeLevel({
     id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,

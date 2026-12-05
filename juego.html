@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#1d2340">
 <!-- Al añadirlo a la pantalla de inicio se abre a pantalla completa (iPhone no permite la pantalla completa en el navegador) -->
 <link rel="manifest" href="manifest.webmanifest">
+<!-- Fuente festiva y redondeada para el aviso «MX Dollars» -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -72,6 +75,22 @@
   .row button{border:0;border-radius:10px;width:40px;height:40px;font-size:18px;background:#4a5596;color:#fff;cursor:pointer}
   .row button.play{background:var(--accent)}
   .empty{opacity:.6;font-size:14px;padding:6px 2px}
+  /* Aviso «MX Dollars»: letras grandes, verde dólar y en relieve (sombras apiladas), aparición fugaz */
+  #mxBanner{position:fixed;left:50%;top:40%;z-index:15;pointer-events:none;white-space:nowrap;opacity:0;
+    font-family:"Lilita One","Arial Rounded MT Bold","Nunito",system-ui,sans-serif;font-size:min(17vw,96px);letter-spacing:.02em;
+    color:#85bb65;-webkit-text-stroke:2px #2e6b2f;
+    text-shadow:0 1px 0 #6fa352,0 2px 0 #5e9445,0 3px 0 #4f843a,0 4px 0 #42752f,0 5px 0 #366626,0 6px 0 #2b571d,
+      0 7px 0 #224a16;transform:translate(-50%,-50%) scale(.4);
+    /* contorno blanco de pegatina alrededor del relieve, para que destaque sobre el suelo verde */
+    filter:drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff)
+      drop-shadow(0 8px 10px rgba(0,0,0,.45))}
+  #mxBanner.show{animation:mxPop .9s cubic-bezier(.2,1.4,.4,1) forwards}
+  @keyframes mxPop{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-8deg)}
+    22%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(2deg)}
+    35%{transform:translate(-50%,-50%) scale(1) rotate(0)}
+    70%{opacity:1;transform:translate(-50%,-62%) scale(1)}
+    100%{opacity:0;transform:translate(-50%,-80%) scale(.92)}}
   #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;
     background:#11142a;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
   #toast.show{opacity:1}
@@ -114,7 +133,7 @@
   .gallery .face.on{border-color:var(--accent)}
   .gallery .face button{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:0;background:#e63946;color:#fff;font-size:12px;cursor:pointer;line-height:24px;padding:0}
   /* Vista previa embebida en el editor (juego.html?preview=1) */
-  body.preview .hud,body.preview .topbtns,body.preview #joy,body.preview #bombBtn,body.preview .overlay,body.preview #toast{display:none!important}
+  body.preview .hud,body.preview .topbtns,body.preview #joy,body.preview #bombBtn,body.preview .overlay,body.preview #toast,body.preview #mxBanner{display:none!important}
   body.preview #c{cursor:grab}
   .card h1.logo span{font-weight:900;letter-spacing:2px;background:repeating-linear-gradient(180deg,#ff3fd0 0 5px,#ffd6f5 5px 7px);
     -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #5c0a4a)}
@@ -323,6 +342,7 @@
 <input type="file" id="zipIn" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 
 <div id="toast"></div>
+<div id="mxBanner">MX Dollars</div>
 <div id="intro" class="hidden"><h2 id="introName"></h2><p id="introGoal"></p><b id="introGo"></b></div>
 <div class="loading" id="loading">Cargando…</div>
 <input type="file" id="fileIn" accept=".zip,.json,application/zip,application/json" hidden>
@@ -366,7 +386,6 @@ const DEFAULT_RULES = {
 /* Catálogo de items. 'burns': la llama lo destruye si está al descubierto */
 const ITEM_TYPES = {
   coin:   { name: 'MX Dollar',         icon: 'cash', color: '#8ac926', points: 100, burns: false },
-  gem:    { name: 'Disco de oro',      icon: 'disc', color: '#ffd166', points: 500, burns: false },
   bomb:   { name: '+1 bomba',          icon: 'bomb', color: '#3a86ff', points: 50,  burns: true },
   fire:   { name: '+1 alcance',        icon: 'fire', color: '#ff6b35', points: 50,  burns: true },
   speed:  { name: 'Velocidad',         icon: 'shoe', color: '#06d6a0', points: 50,  burns: true },
@@ -538,8 +557,10 @@ function normalizeLevel(raw) {
   L.enemies = Array.isArray(L.enemies)
     ? L.enemies.filter(e => inside(e) && ENEMY_TYPES[e.type]).map(e => ({ type: e.type, x: e.x, y: e.y })) : [];
   const items = new Map(); // como mucho un item por casilla
-  for (const it of Array.isArray(L.items) ? L.items : [])
-    if (inside(it) && ITEM_TYPES[it.type]) items.set(it.x + ',' + it.y, { type: it.type, x: it.x, y: it.y });
+  for (const it of Array.isArray(L.items) ? L.items : []) {
+    const type = it.type === 'gem' ? 'coin' : it.type; // los antiguos Discos de oro pasan a ser MX Dollars
+    if (inside(it) && ITEM_TYPES[type]) items.set(it.x + ',' + it.y, { type, x: it.x, y: it.y });
+  }
   L.items = [...items.values()];
   L.exit = inside(L.exit) ? { x: L.exit.x, y: L.exit.y } : null;
   const s = L.skins || {};
@@ -718,9 +739,10 @@ function makeTestLevel() {
     ...at('fire', [[1, 3], [9, 3], [5, 9]]),
     ...at('speed', [[10, 1], [3, 11]]),
     ...at('kick', [[13, 5]]), ...at('pass', [[8, 11]]), ...at('shield', [[6, 3]]), ...at('life', [[1, 7]]),
-    ...at('gem', [[3, 7], [11, 5]]),
-    ...at('coin', [[4, 3], [10, 3], [4, 9], [10, 9], [13, 7], [1, 5]]),   // escondidas
-    ...at('coin', [[2, 1], [7, 3], [7, 9], [12, 11]]),                    // a la vista
+    ...at('coin', [[4, 3], [10, 3], [4, 9], [10, 9], [13, 7], [1, 5],     // escondidas
+                   [6, 1], [8, 1], [2, 3], [12, 3], [6, 11], [10, 11]]),
+    ...at('coin', [[2, 1], [7, 3], [7, 9], [12, 11],                      // a la vista
+                   [3, 7], [11, 5], [7, 5], [7, 7]]),
   ];
   return normalizeLevel({
     id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
@@ -1556,8 +1578,8 @@ function collectItem(i, it) {
   }
   G.score += T.points;
   removeItem(i);
-  if (it.type === 'coin' || it.type === 'gem') Sfx.coin(); else Sfx.power();
-  popup(`${ic(T.icon)} ${it.type === 'coin' || it.type === 'gem' ? '+' + T.points : esc(T.name)}`);
+  if (it.type === 'coin') { Sfx.coin(); mxBanner(); popup(`${ic(T.icon)} +${T.points}`); }
+  else { Sfx.power(); popup(`${ic(T.icon)} ${esc(T.name)}`); }
   updateHud();
 }
 
@@ -2316,6 +2338,13 @@ function updateHud(force) {
   $('#cTime').classList.toggle('warn', s <= 20);
 }
 
+// Aviso fugaz «MX Dollars» en el centro (se reinicia si se cogen varios seguidos)
+function mxBanner() {
+  const b = $('#mxBanner');
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+document.fonts?.load('1em "Lilita One"').catch(() => {}); // que la fuente esté lista antes del primer aviso
+
 function popup(html) { // html: sólo texto propio o escapado con esc()
   document.querySelectorAll('.popup').forEach(p => p.remove());
   const p = document.createElement('div');
@@ -2485,7 +2514,7 @@ syncSoundButtons();
 $('#btnHelp').onclick = () => setScreen('help');
 $('#btnHelpBack').onclick = () => setScreen('menu');
 {
-  const DESC = { coin: 'Puntos', gem: 'Muchos puntos', bomb: 'Una bomba más a la vez', fire: 'Explosiones más largas',
+  const DESC = { coin: 'Puntos', bomb: 'Una bomba más a la vez', fire: 'Explosiones más largas',
     speed: 'Corres más', kick: 'Empuja las bombas al andar contra ellas', pass: 'Atraviesas los bloques',
     shield: 'Te protege un rato de llamas y enemigos', life: 'Una vida más', key: 'Abre la salida' };
   for (const [k, T] of Object.entries(ITEM_TYPES)) {
