@@ -16,8 +16,8 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;color:#fff;
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    background:#11142a;
     touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  html{background:#11142a}
   #c{position:fixed;inset:0;width:100%;height:100%;display:block}
   /* Fondo en una capa fija con la altura de la pantalla grande (lvh): al plegarse la barra de Safari
      no aparecen franjas ni el degradado repetido */
@@ -78,7 +78,7 @@
   /* Realidad aumentada */
   html.ar,html.ar body{background:transparent!important}
   html.ar body::before{display:none}
-  html.ar.marker,html.ar.marker body{background:#000!important}
+  html.ar.marker{background:#000!important}
   #arVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;display:none}
   html.ar.marker #arVideo{display:block}
   #arBar{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 60px);display:flex;flex-direction:column;gap:6px;z-index:4}
@@ -1108,7 +1108,9 @@ async function startLevel(raw, opts = {}) {
 
   /* Base y suelo */
   const slab = new THREE.Mesh(new RoundedBoxGeometry(W + 0.5, 0.5, H + 0.5, 2, 0.15), MAT.slab);
-  slab.position.set((W - 1) / 2, -0.25, (H - 1) / 2);
+  // La cara de arriba de la base queda 3 cm por debajo del suelo: en iPhone la profundidad tiene poca
+  // precisión y, si están casi pegadas, la base asoma a franjas a través del suelo
+  slab.position.set((W - 1) / 2, -0.28, (H - 1) / 2);
   slab.receiveShadow = true;
   board.add(slab);
   const floorMap = floorImg ? imageTexture(floorImg, W, H) : canvasTex(W, H, (x) => {
@@ -1116,7 +1118,7 @@ async function startLevel(raw, opts = {}) {
       x.fillStyle = (i + j) % 2 ? '#7cc576' : '#8fd685'; x.fillRect(i, j, 1, 1);
     }
   }, true);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorMap, roughness: .95 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: floorMap, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set((W - 1) / 2, 0.002, (H - 1) / 2);
   floor.receiveShadow = true;
