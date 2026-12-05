@@ -20,13 +20,14 @@
   html,body{margin:0;height:100%;overflow:hidden;color:#fff;
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
-  html{background:#11142a}
+  html{background:var(--bg3,#11142a)}
   #c{position:fixed;inset:0;width:100%;height:100%;display:block}
   #c,#joy,#bombBtn{touch-action:none}
   /* Fondo en una capa fija con la altura de la pantalla grande (lvh): al plegarse la barra de Safari
-     no aparecen franjas ni el degradado repetido */
+     no aparecen franjas ni el degradado repetido. Colores e imagen los pone Background (Configuración > Fondo) */
   body::before{content:"";position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-2;pointer-events:none;
-    background:radial-gradient(ellipse at 50% 30%,#3a4a8c 0%,#1d2340 60%,#11142a 100%)}
+    background:var(--bgImg,none) center/cover no-repeat,
+      radial-gradient(ellipse at 50% 30%,var(--bg1,#3a4a8c) 0%,var(--bg2,#1d2340) 60%,var(--bg3,#11142a) 100%)}
 
   /* HUD */
   .hud{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:110px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
@@ -134,6 +135,20 @@
   .row2{display:flex;gap:8px}
   .row2 .btn{flex:1;margin:4px 0}
   .btn:disabled{opacity:.4;cursor:default}
+  /* Configuración > Fondo */
+  .bgGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+  .bgTile{position:relative;aspect-ratio:16/9;border-radius:12px;border:3px solid transparent;background:#2a3160 center/cover no-repeat;
+    cursor:pointer;display:flex;align-items:flex-end;overflow:hidden;font-weight:800;font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .bgTile>span{background:rgba(0,0,0,.6);padding:2px 7px;border-radius:0 8px 0 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bgTile.on{border-color:var(--accent)}
+  .bgTile .del{position:absolute;top:3px;right:3px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;
+    font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .bgTile.add{border:2px dashed rgba(255,255,255,.45);background:transparent;box-shadow:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:20px}
+  .bgTile.add span{background:none;font-size:12px}
+  .bgColor{display:flex;gap:8px;align-items:center;margin:4px 0}
+  .bgColor label{flex:1;display:flex;gap:10px;align-items:center;font-weight:700;cursor:pointer;background:var(--row);border-radius:12px;padding:6px 10px}
+  .bgColor input{width:44px;height:32px;border:0;padding:0;background:none;cursor:pointer}
+  .bgColor .btn{width:auto;margin:0;padding:10px 14px;font-size:14px}
   /* Vista previa embebida en el editor (juego.html?preview=1) */
   body.preview .hud,body.preview .topbtns,body.preview #joy,body.preview #bombBtn,body.preview .overlay,body.preview #toast,body.preview #mxBanner{display:none!important}
   body.preview #c{cursor:grab}
@@ -230,6 +245,14 @@
     <button class="btn sec" id="btnRandom"></button>
     <button class="btn sec" id="btnSound"></button>
     <button class="btn sec" id="btnFull"></button>
+    <h2>Fondo</h2>
+    <div class="bgGrid" id="bgGrid"></div>
+    <div class="bgColor" id="bgColorRow">
+      <label><input type="color" id="bgColor"> Color del degradado</label>
+      <button class="btn sec hidden" id="bgReset" title="Volver al azul original"><i data-ic="undo"></i> Original</button>
+    </div>
+    <p class="hint">Sube cualquier imagen: se adapta sola (máximo 1920 px por el lado más largo) y se guarda en este dispositivo.</p>
+    <input type="file" id="bgFile" accept="image/*" hidden>
     <h2>Personajes</h2>
     <button class="btn sec hidden" id="btnPack" title="Cambiar de paquete de caras"></button>
     <a class="btn sec" href="caras.html" style="text-decoration:none"><i data-ic="smile"></i> Caras y paquetes</a>
@@ -2937,10 +2960,135 @@ addEventListener('keydown', e => {
   else if (e.key === 'Enter' && !e.target.closest?.('button,a')) playSelected();
 });
 
+/* ---------- Fondo de pantalla ----------
+   meta 'background' = { sel, color, images: [{ id, name, blob }] }
+     sel     'default' (degradado radial teñido con color), 'comic' (incluido, fondos/comic.webp) o id de una imagen subida
+     color   color del centro del degradado; el medio y el borde salen oscureciéndolo
+   Las imágenes subidas se reducen a 1920 px por el lado mayor (WebP, o JPEG si el navegador no sabe hacer WebP).
+   sel y color se copian en localStorage para pintar el fondo al momento, sin esperar a IndexedDB. */
+const BG_DEFAULT_COLOR = '#3a4a8c';
+const BG_BUILTIN = { comic: { name: 'Cómic', url: 'fondos/comic.webp' } };
+const Background = {
+  url: null,   // URL del blob de la imagen subida en uso
+  shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16);
+    return '#' + [16, 8, 0].map(b => Math.round((n >> b & 255) * f).toString(16).padStart(2, '0')).join('');
+  },
+  setColor(c) {
+    const st = document.documentElement.style;
+    st.setProperty('--bg1', c); st.setProperty('--bg2', this.shade(c, 0.49)); st.setProperty('--bg3', this.shade(c, 0.3));
+  },
+  setImage(url) {
+    document.documentElement.style.setProperty('--bgImg', url ? `url("${url}")` : 'none');
+  },
+  async load() {
+    const v = await Store.getMeta('background').catch(() => null);
+    return { sel: 'default', color: BG_DEFAULT_COLOR, images: [], ...(v || {}) };
+  },
+  async save(B) {
+    localStorage.setItem('fbBgSel', B.sel); localStorage.setItem('fbBgColor', B.color);
+    await Store.setMeta('background', B);
+  },
+  apply(B) {
+    this.setColor(B.color);
+    if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
+    const img = B.images.find(i => i.id === B.sel);
+    if (img) this.url = URL.createObjectURL(img.blob);
+    this.setImage(BG_BUILTIN[B.sel]?.url || this.url);
+  },
+  async init() {
+    const B = await this.load();
+    if (B.sel !== 'default' && !BG_BUILTIN[B.sel] && !B.images.some(i => i.id === B.sel)) B.sel = 'default';
+    this.apply(B);
+  },
+};
+// Lo que se sabe sin abrir la base de datos, ya mismo (evita un parpadeo del azul de siempre)
+Background.setColor(localStorage.getItem('fbBgColor') || BG_DEFAULT_COLOR);
+Background.setImage(BG_BUILTIN[localStorage.getItem('fbBgSel')]?.url);
+
+// Reduce una imagen a 1920 px por el lado mayor y la recomprime
+async function shrinkBackground(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+  const toBlob = type => new Promise(r => cv.toBlob(r, type, 0.85));
+  let b = await toBlob('image/webp');
+  if (!b || b.type !== 'image/webp') b = await toBlob('image/jpeg');
+  return { blob: b, w: cv.width, h: cv.height };
+}
+
+let bgThumbs = [];   // URLs de las miniaturas, para soltarlas al redibujar
+async function refreshBackgroundConfig() {
+  const B = await Background.load();
+  for (const u of bgThumbs) URL.revokeObjectURL(u);
+  bgThumbs = [];
+  const grid = $('#bgGrid'); grid.innerHTML = '';
+  const choose = async sel => { B.sel = sel; Background.apply(B); await Background.save(B); refreshBackgroundConfig(); };
+  const tile = (sel, name, css) => {
+    const t = document.createElement('div');
+    t.className = 'bgTile' + (B.sel === sel ? ' on' : ''); t.tabIndex = 0; t.setAttribute('role', 'button');
+    t.style.background = css; t.title = name;
+    t.innerHTML = `<span>${esc(name)}</span>`;
+    t.onclick = () => choose(sel);
+    t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(sel); } };
+    grid.appendChild(t); return t;
+  };
+  tile('default', 'Degradado', `radial-gradient(ellipse at 50% 30%,${B.color} 0%,${Background.shade(B.color, 0.49)} 60%,${Background.shade(B.color, 0.3)} 100%)`);
+  for (const [k, v] of Object.entries(BG_BUILTIN)) tile(k, v.name, `url("${v.url}") center/cover`);
+  for (const img of B.images) {
+    const u = URL.createObjectURL(img.blob); bgThumbs.push(u);
+    const t = tile(img.id, img.name, `url("${u}") center/cover`);
+    const del = document.createElement('button');
+    del.className = 'del'; del.title = 'Borrar esta imagen'; del.innerHTML = ic('trash');
+    del.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm(`¿Borrar el fondo «${img.name}»?`)) return;
+      B.images = B.images.filter(i => i.id !== img.id);
+      if (B.sel === img.id) B.sel = 'default';
+      Background.apply(B); await Background.save(B); refreshBackgroundConfig();
+    };
+    t.appendChild(del);
+  }
+  const add = document.createElement('div');
+  add.className = 'bgTile add'; add.tabIndex = 0; add.setAttribute('role', 'button');
+  add.innerHTML = `${ic('upload')}<span>Subir imagen</span>`;
+  add.onclick = () => $('#bgFile').click();
+  add.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#bgFile').click(); } };
+  grid.appendChild(add);
+  $('#bgColorRow').classList.toggle('hidden', B.sel !== 'default');
+  $('#bgColor').value = B.color;
+  $('#bgReset').classList.toggle('hidden', B.color.toLowerCase() === BG_DEFAULT_COLOR);
+}
+$('#bgColor').oninput = e => Background.setColor(e.target.value);
+$('#bgColor').onchange = async e => {
+  const B = await Background.load(); B.color = e.target.value; B.sel = 'default';
+  Background.apply(B); await Background.save(B); refreshBackgroundConfig();
+};
+$('#bgReset').onclick = async () => {
+  const B = await Background.load(); B.color = BG_DEFAULT_COLOR;
+  Background.apply(B); await Background.save(B); refreshBackgroundConfig();
+};
+$('#bgFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const { blob, w, h } = await shrinkBackground(f);
+    const B = await Background.load();
+    const id = 'bg-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    B.images.push({ id, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Imagen', blob });
+    B.sel = id;
+    Background.apply(B); await Background.save(B); refreshBackgroundConfig();
+    toast(`Fondo guardado (${w}×${h})`);
+  } catch (err) { toast('No se pudo usar esa imagen: ' + err.message); }
+};
+
 /* ---------- Configuración: niveles (exportar, editar, borrar) y grupos ---------- */
 let openGroup = null;   // grupo con la lista de niveles desplegada
 async function refreshConfig() {
-  await Promise.all([refreshLevelList(), refreshGroupList(), refreshPackButton()]);
+  await Promise.all([refreshLevelList(), refreshGroupList(), refreshPackButton(), refreshBackgroundConfig()]);
 }
 $('#btnConfig').onclick = () => { setScreen('config'); refreshConfig(); };
 $('#btnConfigBack').onclick = () => showMenu();
@@ -3338,6 +3486,7 @@ renderer.setAnimationLoop((time, frame) => {
 
 /* Arranque: ?level=<id> abre directamente un nivel guardado (lo usará el editor) */
 (async () => {
+  Background.init().catch(() => {});
   await Promise.all([iconsReady, modelsReady]);
   $('#loading').remove();
   const params = new URLSearchParams(location.search);

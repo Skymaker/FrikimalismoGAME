@@ -31,8 +31,13 @@ Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (E
   deslizando, con las flechas (también del teclado) o tocando uno de los lados; tocar el del centro o Intro lo juega.
   Orden: paquete incluido, los de los grupos activos y los sueltos (del más reciente al más antiguo).
   Se recuerda el último. Al ganar, **Siguiente nivel** pasa al siguiente del carrusel.
-- **Configuración**: mejoras aleatorias, sonido, pantalla completa, paquete de personajes y caras, la lista de niveles
+- **Configuración**: mejoras aleatorias, sonido, pantalla completa, fondo, paquete de personajes y caras, la lista de niveles
   (editar, exportar, borrar, con su dificultad), importar, el editor y los paquetes de niveles.
+- **Fondo** (en Configuración): el degradado de siempre, con un selector para cambiarle el color (el centro es el color
+  elegido; el medio y el borde salen oscureciéndolo), el incluido **Cómic** (`fondos/comic.webp`, 1920×1080) o imágenes
+  propias con **Subir imagen**. Las subidas se reducen a 1920 px por el lado más largo, se recomprimen (WebP, o JPEG si el
+  navegador no sabe hacer WebP) y se guardan en el dispositivo (IndexedDB, meta `background`); se pueden borrar.
+  La imagen cubre toda la pantalla (recortada al centro si la proporción no coincide). En realidad aumentada no hay fondo.
 - La pausa solo tiene continuar, reiniciar, editar el nivel, pantalla completa y volver al menú.
 
 ## Paquete incluido: «Temporada 1»
