@@ -44,7 +44,9 @@ Todas las fases están hechas:
 
 ## AR con marcador
 
-El marcador es el logo de Frikimalismo FM en blanco y negro, centrado, con un marco grueso y una esquina negra que indica cuál es «arriba».
+El marcador es el logo de Frikimalismo FM en blanco y negro, centrado, rodeado de formas negras sueltas (cuadrados, triángulos, aros, cruces, estrellas…), con un marco grueso y una esquina negra que indica cuál es «arriba». Las formas no son decoración: el logo solo tiene pocos puntos reconocibles y sin ellas la cámara del iPhone no llega a encontrarlo.
+
+En iPhone el detector se vuelve a preparar si la cámara cambia de medidas (al girar el móvil), y el fondo ocupa siempre la pantalla entera aunque la barra de Safari se pliegue.
 Se ve y se descarga en el juego (AR → «Ver marcador»), en PDF A4 listo para imprimir (18 cm, sin librerías) o en PNG. El marcador va ya compilado en `marcador.mind` (MindAR 1.2.5), así que no hay que esperar a que se prepare. Si se cambia el dibujo de `drawMarker`, hay que volver a generar ese archivo. Solo si no se puede descargar (por ejemplo, abriendo el HTML como archivo local) se compila en el navegador.
 
 ## Personajes
