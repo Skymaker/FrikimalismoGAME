@@ -29,7 +29,7 @@ Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (E
 - El menú principal solo tiene **Jugar**, **Cómo jugar**, **Configuración** y el **carrusel de niveles**: el nivel elegido
   en el centro (vista previa del mapa y nombre) y sus vecinos cortados a los lados, desvaneciéndose hacia fuera. Se cambia
   deslizando, con las flechas (también del teclado) o tocando uno de los lados; tocar el del centro o Intro lo juega.
-  Orden: paquete incluido, los de los grupos activos, los sueltos (del más reciente al más antiguo) y el nivel de prueba.
+  Orden: paquete incluido, los de los grupos activos y los sueltos (del más reciente al más antiguo).
   Se recuerda el último. Al ganar, **Siguiente nivel** pasa al siguiente del carrusel.
 - **Configuración**: mejoras aleatorias, sonido, pantalla completa, paquete de personajes y caras, la lista de niveles
   (editar, exportar, borrar, con su dificultad), importar, el editor y los paquetes de niveles.
@@ -37,29 +37,46 @@ Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (E
 
 ## Paquete incluido: «Temporada 1»
 
-Diez niveles integrados en `juego.html` (`BUILTIN_PACK`, ids `builtin-fb01` … `builtin-fb10`), de dificultad creciente:
+Diez niveles integrados en `juego.html` (`BUILTIN_PACK`, ids `builtin-fb01` … `builtin-fb10`), de dificultad creciente.
+El tiempo necesario estimado va apretando cada vez más el límite (del 37 % al 80 %):
 
-| Nº | Nivel | Tamaño | Enemigos | Vidas | Tiempo | Dificultad |
+| Nº | Nivel | Tamaño | Enemigos | Vidas | Tiempo necesario / límite | Dificultad |
 |---|---|---|---|---|---|---|
-| 1 | Primeros pasos | 13×11 | 3 Opinólogos | 5 | 3:50 | 20 |
-| 2 | Opiniones en cadena | 13×11 | 4 Opinólogos | 5 | 4:00 | 26 |
-| 3 | Hilo infinito | 15×11 | 3 Opinólogos, 1 Spoiler | 4 | 4:00 | 31 |
-| 4 | Estreno exclusivo | 15×13 | 3 Opinólogos, 2 Spoilers | 4 | 3:30 | 37 |
-| 5 | Trending topic | 15×13 | 2 Opinólogos, 2 Spoilers, 1 Troll | 3 | 3:40 | 42 |
-| 6 | Zona de spoilers | 17×13 | 4 Opinólogos, 1 Spoiler, 1 Troll | 3 | 3:30 | 48 |
-| 7 | Granja de trolls | 17×13 | 2 Opinólogos, 2 Spoilers, 2 Trolls | 3 | 3:20 | 53 |
-| 8 | Guerra de flames | 19×13 | 2 Opinólogos, 3 Spoilers rápidos, 2 Trolls | 2 | 3:10 | 59 |
-| 9 | El algoritmo | 19×15 | 2 Opinólogos, 3 Spoilers y 2 Trolls más rápidos | 2 | 3:20 | 64 |
-| 10 | Final de temporada | 21×15 | 2 Opinólogos, 4 Spoilers y 2 Trolls, aún más rápidos | 2 | 3:10 | 70 |
+| 1 | Primeros pasos | 13×11 | 3 Opinólogos | 5 | 1:55 / 5:10 | 20 |
+| 2 | Opiniones en cadena | 13×11 | 4 Opinólogos | 5 | 1:28 / 3:30 | 26 |
+| 3 | Hilo infinito | 15×11 | 2 Opinólogos, 1 Spoiler | 4 | 2:24 / 4:40 | 31 |
+| 4 | Estreno exclusivo | 15×13 | 2 Opinólogos, 2 Spoilers | 4 | 2:29 / 4:40 | 37 |
+| 5 | Trending topic | 15×13 | 2 Opinólogos, 2 Spoilers, 1 Troll | 4 | 3:16 / 5:40 | 42 |
+| 6 | Zona de spoilers | 17×13 | 2 Opinólogos, 1 Spoiler, 1 Troll | 3 | 3:05 / 4:50 | 48 |
+| 7 | Granja de trolls | 17×13 | 1 Opinólogo, 2 Spoilers, 2 Trolls | 3 | 2:51 / 4:20 | 53 |
+| 8 | Guerra de flames | 19×13 | 1 Opinólogo, 3 Spoilers rápidos, 2 Trolls | 3 | 3:56 / 5:30 | 59 |
+| 9 | El algoritmo | 19×15 | 2 Opinólogos, 2 Spoilers y 2 Trolls más rápidos | 3 | 3:29 / 4:30 | 64 |
+| 10 | Final de temporada | 21×15 | 4 Spoilers y 2 Trolls, aún más rápidos | 3 | 4:09 / 5:10 | 70 |
 
 Los dos primeros se ganan eliminando a los enemigos y llegando a la salida; desde el tercero hace falta también la llave.
 Cada vez hay menos mejoras escondidas.
 
-**Dificultad (1-100)**: `levelDifficulty(L)` suma ocho factores ponderados, cada uno entre 0 y 1:
-enemigos 35 (Opinólogo 1, Spoiler 2,2, Troll 3, por su velocidad y vida respecto a las normales, /22) ·
-densidad 10 (enemigos por 100 casillas transitables, /8) · cercanía 10 (pasos hasta el enemigo más cercano) ·
-tiempo 10 · vidas 10 · mejoras 15 (cuantas menos, más difícil) · objetivo 5 (solo enemigos, con salida o con llave) · tamaño 5.
-Se muestra en Configuración para todos los niveles.
+### Dificultad (1-100)
+
+`levelDifficulty(L)` (igual en `juego.html` y `editor.html`) suma ocho factores ponderados, cada uno entre 0 y 1:
+
+- **Tiempo 25**: tiempo necesario estimado / tiempo límite. Hasta un 25 % no aprieta; desde el 90 %, al máximo.
+- **Enemigos 30**: Opinólogo 1, Spoiler 2,2, Troll 3, por su velocidad y vida respecto a las normales (/22).
+- **Mejoras 12**: cuantas menos mejoras en el mapa (y menos bombas, alcance y velocidad iniciales), más difícil.
+- **Vidas 10**, **densidad 8** (enemigos por 100 casillas transitables), **cercanía 7** (pasos hasta el enemigo
+  más cercano), **objetivo 4** (solo enemigos, con salida o con llave) y **tamaño 4**.
+
+**Tiempo necesario** (`estimateLevelTime(L)`), en segundos:
+
+- Recorrido: el camino más barato inicio → llave → salida. Cada casilla cuesta 1/velocidad efectiva (70 % de la
+  inicial) y cada bloque, además, mecha + llama + 1 s. Si la llave o la salida están bajo un bloque, ese tramo ×1,6.
+- Enemigos: por cada uno, la mitad del camino hasta su sitio, más los intentos × (mecha + 1,5 s): Opinólogo 1,5,
+  Spoiler 1,2 y Troll 1,5 por cada vida.
+- Margen de 10 s.
+
+El **editor** lo muestra en vivo: en la barra de estado («Dificultad N · tiempo necesario de límite») y con el detalle
+de cada factor en la pestaña Reglas. Avisa si el tiempo no alcanza o va muy justo (más del 90 % del límite).
+Configuración muestra la dificultad de cada nivel.
 
 El paquete incluido no se edita ni se borra; se puede desactivar y exportar como `.niveles.zip` (al importarlo, sus
 niveles pasan a ser propios y editables).
@@ -87,7 +104,7 @@ Todas las fases están hechas:
 5. Caras desde foto o cámara (quitar fondo con MediaPipe + encuadre)
 6. AR: WebXR sobre superficies (solo Android compatible)
 7. Editor de niveles
-8. Nivel de prueba diseñado a mano y pulido: presentación con el objetivo, récords por nivel, resumen al acabar, sonido sí/no y pantalla «Cómo jugar»
+8. Nivel de prueba diseñado a mano y pulido: presentación con el objetivo, récords por nivel, resumen al acabar, sonido sí/no y pantalla «Cómo jugar» (el nivel de prueba se retiró después: lo sustituye el paquete «Temporada 1»)
 
 ## Mejoras
 

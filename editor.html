@@ -93,6 +93,19 @@
   #status{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;background:#151a33;border-top:1px solid var(--line);font-size:12px;min-height:32px}
   #coords{opacity:.6;white-space:nowrap;min-width:54px}
   #issues{flex:1;display:flex;flex-wrap:wrap;gap:4px 10px}
+  .diffTop{display:flex;align-items:baseline;gap:8px;margin:2px 0 6px}
+  .diffTop b{font-size:28px;line-height:1}
+  .diffTop span{opacity:.7;font-size:12px}
+  .diffBar{height:8px;border-radius:4px;background:#2a3160;overflow:hidden;margin-bottom:8px}
+  .diffBar i{display:block;height:100%;border-radius:4px}
+  .diffTime{font-size:12px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.2)}
+  .diffTime.bad{color:var(--bad)}.diffTime.warn{color:var(--warn)}
+  .diffRow{display:grid;grid-template-columns:72px 1fr 34px;gap:6px;align-items:center;font-size:12px;margin:3px 0}
+  .diffRow .t{height:6px;border-radius:3px;background:#2a3160;overflow:hidden}
+  .diffRow .t i{display:block;height:100%;background:#8d99ae}
+  .diffRow.main .t i{background:#ffb703}
+  .diffRow em{font-style:normal;text-align:right;opacity:.75}
+  #issues .diff{font-weight:700}
   #issues .bad{color:var(--bad)}#issues .warn{color:var(--warn)}#issues .ok{color:var(--ok)}
   #prevWrap{position:relative;border-left:1px solid var(--line);min-width:0}
   #prev{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
@@ -187,6 +200,8 @@
     </section>
 
     <section class="panel hidden" id="p-rules">
+      <h3>Dificultad</h3>
+      <div id="rDiff"></div>
       <h3>Objetivo</h3>
       <div class="f"><select id="rVictory" style="width:100%"></select></div>
       <h3>Partida</h3>
@@ -233,10 +248,9 @@
     <h2><i data-ic="folder"></i> Niveles</h2>
     <div class="two">
       <button class="btn main" id="lvNew"><i data-ic="plus"></i> Nuevo</button>
-      <button class="btn" id="lvFromTest">Copiar el de prueba</button>
+      <button class="btn" id="lvImport"><i data-ic="folder"></i> Importar .zip / .json</button>
     </div>
     <div class="two">
-      <button class="btn" id="lvImport"><i data-ic="folder"></i> Importar .zip / .json</button>
       <button class="btn" id="lvExport"><i data-ic="download"></i> Exportar el actual</button>
     </div>
     <div id="lvList"></div>
@@ -586,7 +600,7 @@ async function exportLevelZip(L) {
 }
 
 /* ---------- Grupos de niveles: meta 'levelGroups' = {groups: [{id, name, levels: [ids], created, off}], builtinOff} ----------
-   Un nivel puede estar en varios grupos. El nivel de prueba integrado no entra en grupos.
+   Un nivel puede estar en varios grupos.
    off: grupo desactivado (sus niveles no salen en el carrusel) · builtinOff: paquete incluido desactivado.
    Paquete <nombre>.niveles.zip: grupo.json {tipo:'paquete-niveles', version:1, nombre, niveles:[{carpeta, nombre}]}
    y cada nivel en su carpeta niveles/NN-nombre/ (con su level.json, assets.json y assets/). */
@@ -646,44 +660,119 @@ async function importLevelsFile(file) {
 }
 const importLevelFile = async file => (await importLevelsFile(file)).levels[0];
 
-/* ---------- Nivel de prueba integrado ---------- */
+/* ---------- Azar con semilla (generar bloques) ---------- */
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function makeTestLevel() {
-  // Mapa diseñado a mano, simétrico: cada personaje empieza en un hueco que hay que abrir a bombazos
-  const tiles = [
-    '###############',
-    '#..BB.B.B.BB..#',
-    '#.#B#B#.#B#B#.#',
-    '#BB.BBB.BBB.BB#',
-    '#B#.#B#.#B#.#B#',
-    '#B.B.B...B.B.B#',
-    '#B#B#.#.#.#B#B#',
-    '#B.B.B...B.B.B#',
-    '#B#.#B#.#B#.#B#',
-    '#BB.BBB.BBB.BB#',
-    '#.#B#B#.#B#B#.#',
-    '#..BB.B.B.BB..#',
-    '###############',
-  ];
-  const enemies = [{ type: 'wander', x: 13, y: 1 }, { type: 'wander', x: 7, y: 6 },
-                   { type: 'chaser', x: 1, y: 11 }, { type: 'bomber', x: 13, y: 11 }];
-  const at = (type, list) => list.map(([x, y]) => ({ type, x, y }));
-  const items = [
-    ...at('key', [[2, 9]]),                                   // llave: abajo a la izquierda, junto al perseguidor
-    ...at('bomb', [[4, 1], [5, 5], [11, 7]]),
-    ...at('fire', [[1, 3], [9, 3], [5, 9]]),
-    ...at('speed', [[10, 1], [3, 11]]),
-    ...at('kick', [[13, 5]]), ...at('pass', [[8, 11]]), ...at('shield', [[6, 3]]), ...at('life', [[1, 7]]),
-    ...at('coin', [[4, 3], [10, 3], [4, 9], [10, 9], [13, 7], [1, 5],     // escondidas
-                   [6, 1], [8, 1], [2, 3], [12, 3], [6, 11], [10, 11]]),
-    ...at('coin', [[2, 1], [7, 3], [7, 9], [12, 11],                      // a la vista
-                   [3, 7], [11, 5], [7, 5], [7, 7]]),
-  ];
-  return normalizeLevel({
-    id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
-    items, exit: { x: 12, y: 9 }, rules: {}, skins: {}
-  });
+/* ---------- Dificultad estimada de un nivel (1-100) ----------
+   Tiempo necesario (estimateLevelTime): lo que tarda un jugador normal en cumplir el objetivo, en segundos:
+     recorrido   camino más barato inicio → llave → salida (Dijkstra): cada casilla cuesta 1/velocidad efectiva
+                 (70 % de la inicial, por giros y esperas) y cada bloque además mecha + llama + 1 s de ir y volver;
+                 si la llave o la salida están escondidas bajo un bloque, ese tramo ×1,6 (hay que buscarlas)
+     enemigos    por cada uno: la mitad del camino hasta su sitio (se mueven y salen al encuentro)
+                 + intentos × (mecha + 1,5 s); intentos: Opinólogo 1,5 · Spoiler 1,2 · Troll 1,5 por cada vida
+     margen      10 s
+   Dificultad: suma ponderada de ocho factores, cada uno entre 0 y 1:
+     tiempo   25   (tiempo necesario / tiempo límite − 0,25) / 0,65: hasta un 25 % del límite no aprieta; desde el 90 %, al máximo
+     enemigos 30   peso de cada enemigo (Opinólogo 1, Spoiler 2,2, Troll 3) × velocidad y vida respecto a las normales, /22
+     mejoras  12   1 − (mejoras del mapa + bombas y alcance iniciales de más + velocidad inicial de más) /12
+     vidas    10   (5 − vidas) /4
+     densidad  8   enemigos por cada 100 casillas transitables, /8
+     cercanía  7   (14 − pasos desde el inicio al enemigo más cercano) /10
+     objetivo  4   solo enemigos 0 · con salida 0,5 · con llave 1
+     tamaño    4   (casillas transitables − 60) /200 */
+const DIFFICULTY_WEIGHTS = { time: 25, enemies: 30, upgrades: 12, lives: 10, density: 8, closeness: 7, goal: 4, size: 4 };
+const DIFFICULTY_NAMES = { time: 'Tiempo', enemies: 'Enemigos', upgrades: 'Mejoras', lives: 'Vidas', density: 'Densidad', closeness: 'Cercanía', goal: 'Objetivo', size: 'Tamaño' };
+function levelPathCosts(L, from, R) {
+  const W = L.tiles[0].length, H = L.tiles.length;
+  const step = 1 / (R.startSpeed * 0.7), crate = R.bombTimer + R.flameTime + 1;
+  const cost = new Float64Array(W * H).fill(Infinity), done = new Uint8Array(W * H);
+  cost[from.y * W + from.x] = 0;
+  // Dijkstra sencillo (los mapas son pequeños)
+  for (;;) {
+    let k = -1, best = Infinity;
+    for (let i = 0; i < W * H; i++) if (!done[i] && cost[i] < best) { best = cost[i]; k = i; }
+    if (k < 0) break;
+    done[k] = 1;
+    const x = k % W, y = (k - x) / W;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = x + dx, b = y + dy, t = L.tiles[b]?.[a];
+      if (!t || t === '#') continue;
+      const c = best + step + (t === 'B' ? crate : 0);
+      if (c < cost[b * W + a]) cost[b * W + a] = c;
+    }
+  }
+  return p => cost[p.y * W + p.x];
+}
+function estimateLevelTime(L) {
+  const R = { ...DEFAULT_RULES, ...(L.rules || {}) };
+  const mode = R.victory, enemies = L.enemies || [];
+  const needEnemies = mode.startsWith('enemies') && enemies.length > 0, needKey = mode.includes('key'), needExit = mode.endsWith('exit');
+  const hidden = p => L.tiles[p.y]?.[p.x] === 'B';
+  let route = 0, at = L.player;
+  const key = (L.items || []).find(i => i.type === 'key');
+  for (const target of [needKey && key, needExit && L.exit]) {
+    if (!target) continue;
+    const c = levelPathCosts(L, at, R)(target);
+    if (c < Infinity) route += c * (hidden(target) ? 1.6 : 1);
+    at = target;
+  }
+  let hunt = 0;
+  if (needEnemies) {
+    const fromStart = levelPathCosts(L, L.player, R);
+    const TRIES = { wander: 1.5, chaser: 1.2, bomber: 1.5 };
+    for (const e of enemies) {
+      const base = ENEMY_TYPES[e.type], hp = L.skins?.enemies?.[e.type]?.hp || base.hp;
+      const c = fromStart(e);
+      hunt += (c < Infinity ? c / 2 : 0) + (TRIES[e.type] || 1.5) * (e.type === 'bomber' ? hp : 1) * (R.bombTimer + 1.5);
+    }
+  }
+  const needed = Math.round(route + hunt + 10);
+  return { needed, route: Math.round(route), hunt: Math.round(hunt), limit: R.timeLimit };
+}
+function levelDifficulty(L, detail = false) {
+  const R = { ...DEFAULT_RULES, ...(L.rules || {}) };
+  const W = L.tiles[0].length, H = L.tiles.length;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  let open = 0;
+  for (const r of L.tiles) for (const c of r) if (c !== '#') open++;
+  const ENEMY_WEIGHT = { wander: 1, chaser: 2.2, bomber: 3 };
+  let threat = 0;
+  for (const e of L.enemies || []) {
+    const base = ENEMY_TYPES[e.type], sk = L.skins?.enemies?.[e.type] || {};
+    threat += (ENEMY_WEIGHT[e.type] || 1) * ((sk.speed || base.speed) / base.speed) * ((sk.hp || base.hp) / base.hp);
+  }
+  // Pasos desde el inicio hasta el enemigo más cercano (los bloques cuentan como paso: hay que abrirlos)
+  const d = new Array(W * H).fill(Infinity), q = [L.player];
+  d[L.player.y * W + L.player.x] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const { x, y } = q[i];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = x + dx, b = y + dy;
+      if (L.tiles[b]?.[a] && L.tiles[b][a] !== '#' && d[b * W + a] === Infinity) { d[b * W + a] = d[y * W + x] + 1; q.push({ x: a, y: b }); }
+    }
+  }
+  const near = Math.min(99, ...(L.enemies || []).map(e => d[e.y * W + e.x]));
+  const UPGRADE = { bomb: 1, fire: 1, speed: 1, kick: 1, pass: 1, shield: 1, life: 2 };
+  const ups = (L.items || []).reduce((s, it) => s + (UPGRADE[it.type] || 0), 0)
+            + (R.startBombs - 1) * 2 + (R.startRange - 2) * 2 + Math.max(0, R.startSpeed - DEFAULT_RULES.startSpeed) * 2;
+  const n = (L.enemies || []).length;
+  const time = estimateLevelTime(L);
+  const parts = {
+    time: clamp((time.needed / R.timeLimit - 0.25) / 0.65),
+    enemies: clamp(threat / 22),
+    upgrades: clamp(1 - ups / 12),
+    lives: clamp((5 - R.lives) / 4),
+    density: clamp(n / open * 100 / 8),
+    closeness: n ? clamp((14 - near) / 10) : 0,
+    goal: { 'enemies': 0, 'enemies-exit': 0.5, 'enemies-key-exit': 1, 'exit': 0.5, 'key-exit': 1 }[R.victory] ?? 0.5,
+    size: clamp((open - 60) / 200),
+  };
+  let total = 0;
+  for (const k in parts) total += parts[k] * DIFFICULTY_WEIGHTS[k];
+  total = Math.max(1, Math.min(100, Math.round(total)));
+  if (!detail) return total;
+  for (const k in parts) parts[k] = Math.round(parts[k] * DIFFICULTY_WEIGHTS[k] * 10) / 10;
+  return { total, parts, time };
 }
 
 /* =====================================================================
@@ -1115,11 +1204,42 @@ function validate() {
     warn('El jugador empieza sin hueco libre: su primera bomba le alcanzará');
   const near = L.enemies.filter(e => Math.abs(e.x - px) + Math.abs(e.y - py) <= 2).length;
   if (near) warn(`${near} enemigo(s) muy cerca del inicio`);
+  const T = estimateLevelTime(L), mmss = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+  if (T.needed > T.limit) bad(`El tiempo no alcanza: hacen falta unos ${mmss(T.needed)} y el límite es ${mmss(T.limit)}`);
+  else if (T.needed > T.limit * 0.9) warn(`Tiempo muy justo: hacen falta unos ${mmss(T.needed)} de ${mmss(T.limit)}`);
   if (!out.length) out.push(['ok', ic('check') + ' Todo listo para jugar']);
   const box = $('#issues'); box.innerHTML = '';
   for (const [cls, txt] of out) { const s = document.createElement('span'); s.className = cls; s.innerHTML = txt; box.appendChild(s); }
   const sum = `${L.enemies.length} enemigos · ${L.items.length} objetos`;
   const s = document.createElement('span'); s.style.opacity = .55; s.textContent = sum; box.appendChild(s);
+  refreshDifficulty();
+}
+
+/* Dificultad del nivel (1-100) y tiempo necesario estimado, con el detalle de cada factor */
+const diffColor = d => d < 30 ? '#06d6a0' : d < 50 ? '#ffd166' : d < 70 ? '#ff9f1c' : '#ef476f';
+function refreshDifficulty() {
+  let D;
+  try { D = levelDifficulty(L, true); } catch { return; }
+  const mmss = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+  const ratio = D.time.needed / D.time.limit;
+  const s = document.createElement('span'); s.className = 'diff';
+  s.style.color = diffColor(D.total);
+  s.textContent = `Dificultad ${D.total} · tiempo ${mmss(D.time.needed)} de ${mmss(D.time.limit)}`;
+  s.title = 'Dificultad estimada (1-100) y tiempo necesario estimado frente al límite. Detalle en Reglas.';
+  $('#issues').appendChild(s);
+  const box = $('#rDiff'); box.innerHTML = '';
+  box.insertAdjacentHTML('beforeend', `<div class="diffTop"><b style="color:${diffColor(D.total)}">${D.total}</b><span>de 100 · estimada a partir del mapa y las reglas</span></div>
+    <div class="diffBar"><i style="width:${D.total}%;background:${diffColor(D.total)}"></i></div>`);
+  const tm = document.createElement('p');
+  tm.className = 'diffTime' + (ratio > 1 ? ' bad' : ratio > 0.9 ? ' warn' : '');
+  tm.innerHTML = `${ic('clock')} Tiempo necesario: unos <b>${mmss(D.time.needed)}</b> de ${mmss(D.time.limit)} (${Math.round(ratio * 100)} %)<br>`
+    + `<small>recorrido hasta la llave y la salida ${mmss(D.time.route)} · enemigos ${mmss(D.time.hunt)} · margen 0:10</small>`;
+  box.appendChild(tm);
+  for (const [k, w] of Object.entries(DIFFICULTY_WEIGHTS)) {
+    const v = D.parts[k];
+    box.insertAdjacentHTML('beforeend', `<div class="diffRow${k === 'time' ? ' main' : ''}"><span>${DIFFICULTY_NAMES[k]}</span>
+      <div class="t"><i style="width:${v / w * 100}%"></i></div><em>${String(v).replace('.', ',')}/${w}</em></div>`);
+  }
 }
 
 /* =====================================================================
@@ -1501,11 +1621,6 @@ $('#dLevels').onclick = e => { if (e.target.id === 'dLevels') hideLevels(); };
 $('#lvNew').onclick = async () => {
   if (!confirmDiscard()) return;
   await loadIntoEditor(newLevel(), { fresh: true }); hideLevels();
-};
-$('#lvFromTest').onclick = async () => {
-  if (!confirmDiscard()) return;
-  const T = makeTestLevel();
-  await loadIntoEditor({ ...T, id: uid('level'), name: 'Copia del nivel de prueba' }, { fresh: true }); hideLevels();
 };
 $('#lvImport').onclick = () => $('#fileLevel').click();
 $('#fileLevel').onchange = async e => {

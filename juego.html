@@ -657,7 +657,7 @@ async function exportLevelZip(L) {
 }
 
 /* ---------- Grupos de niveles: meta 'levelGroups' = {groups: [{id, name, levels: [ids], created, off}], builtinOff} ----------
-   Un nivel puede estar en varios grupos. El nivel de prueba integrado no entra en grupos.
+   Un nivel puede estar en varios grupos.
    off: grupo desactivado (sus niveles no salen en el carrusel) · builtinOff: paquete incluido desactivado.
    Paquete <nombre>.niveles.zip: grupo.json {tipo:'paquete-niveles', version:1, nombre, niveles:[{carpeta, nombre}]}
    y cada nivel en su carpeta niveles/NN-nombre/ (con su level.json, assets.json y assets/). */
@@ -762,50 +762,10 @@ function imageTexture(img, repeatX = 1, repeatY = 1) {
   return t;
 }
 
-/* ---------- Nivel de prueba integrado ---------- */
-function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-
-function makeTestLevel() {
-  // Mapa diseñado a mano, simétrico: cada personaje empieza en un hueco que hay que abrir a bombazos
-  const tiles = [
-    '###############',
-    '#..BB.B.B.BB..#',
-    '#.#B#B#.#B#B#.#',
-    '#BB.BBB.BBB.BB#',
-    '#B#.#B#.#B#.#B#',
-    '#B.B.B...B.B.B#',
-    '#B#B#.#.#.#B#B#',
-    '#B.B.B...B.B.B#',
-    '#B#.#B#.#B#.#B#',
-    '#BB.BBB.BBB.BB#',
-    '#.#B#B#.#B#B#.#',
-    '#..BB.B.B.BB..#',
-    '###############',
-  ];
-  const enemies = [{ type: 'wander', x: 13, y: 1 }, { type: 'wander', x: 7, y: 6 },
-                   { type: 'chaser', x: 1, y: 11 }, { type: 'bomber', x: 13, y: 11 }];
-  const at = (type, list) => list.map(([x, y]) => ({ type, x, y }));
-  const items = [
-    ...at('key', [[2, 9]]),                                   // llave: abajo a la izquierda, junto al perseguidor
-    ...at('bomb', [[4, 1], [5, 5], [11, 7]]),
-    ...at('fire', [[1, 3], [9, 3], [5, 9]]),
-    ...at('speed', [[10, 1], [3, 11]]),
-    ...at('kick', [[13, 5]]), ...at('pass', [[8, 11]]), ...at('shield', [[6, 3]]), ...at('life', [[1, 7]]),
-    ...at('coin', [[4, 3], [10, 3], [4, 9], [10, 9], [13, 7], [1, 5],     // escondidas
-                   [6, 1], [8, 1], [2, 3], [12, 3], [6, 11], [10, 11]]),
-    ...at('coin', [[2, 1], [7, 3], [7, 9], [12, 11],                      // a la vista
-                   [3, 7], [11, 5], [7, 5], [7, 7]]),
-  ];
-  return normalizeLevel({
-    id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
-    items, exit: { x: 12, y: 9 }, rules: {}, skins: {}
-  });
-}
-
 /* ---------- Paquete incluido «Temporada 1»: diez niveles de dificultad creciente, de 20 a 70 (levelDifficulty) ----------
    Se puede desactivar en Configuración (meta 'levelGroups'.builtinOff). No se edita: se exporta como paquete. */
 const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
-  { id: 'builtin-fb01', name: 'Primeros pasos', rules: {timeLimit:230,lives:5,victory:'enemies-exit'}, skins: {},
+  { id: 'builtin-fb01', name: 'Primeros pasos', rules: {timeLimit:310,lives:5,victory:'enemies-exit'}, skins: {},
     player: {x:1,y:1}, exit: {x:8,y:9},
     tiles: [
       '#############',
@@ -822,7 +782,7 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
     ],
     enemies: [{type:'wander',x:11,y:5},{type:'wander',x:3,y:9},{type:'wander',x:11,y:9}],
     items: [{type:'bomb',x:5,y:2},{type:'bomb',x:8,y:3},{type:'bomb',x:5,y:5},{type:'fire',x:4,y:9},{type:'fire',x:5,y:4},{type:'fire',x:1,y:4},{type:'speed',x:7,y:6},{type:'kick',x:11,y:1},{type:'life',x:3,y:7},{type:'coin',x:5,y:6},{type:'coin',x:10,y:5},{type:'coin',x:2,y:5},{type:'coin',x:9,y:8},{type:'coin',x:3,y:4},{type:'coin',x:3,y:5},{type:'coin',x:9,y:5}] },
-  { id: 'builtin-fb02', name: 'Opiniones en cadena', rules: {timeLimit:240,lives:5,victory:'enemies-exit'}, skins: {},
+  { id: 'builtin-fb02', name: 'Opiniones en cadena', rules: {timeLimit:210,lives:5,victory:'enemies-exit'}, skins: {},
     player: {x:1,y:1}, exit: {x:8,y:7},
     tiles: [
       '#############',
@@ -838,25 +798,25 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
       '#############',
     ],
     enemies: [{type:'wander',x:5,y:5},{type:'wander',x:7,y:5},{type:'wander',x:1,y:9},{type:'wander',x:11,y:9}],
-    items: [{type:'bomb',x:1,y:3},{type:'bomb',x:7,y:4},{type:'bomb',x:7,y:7},{type:'fire',x:4,y:9},{type:'fire',x:9,y:5},{type:'fire',x:3,y:4},{type:'speed',x:5,y:2},{type:'shield',x:11,y:2},{type:'coin',x:5,y:7},{type:'coin',x:10,y:3},{type:'coin',x:6,y:7},{type:'coin',x:2,y:3},{type:'coin',x:10,y:7},{type:'coin',x:3,y:5},{type:'coin',x:3,y:7},{type:'coin',x:9,y:7}] },
-  { id: 'builtin-fb03', name: 'Hilo infinito', rules: {timeLimit:240,lives:4}, skins: {},
-    player: {x:1,y:1}, exit: {x:8,y:7},
+    items: [{type:'bomb',x:1,y:3},{type:'bomb',x:7,y:4},{type:'bomb',x:7,y:7},{type:'fire',x:4,y:9},{type:'fire',x:9,y:5},{type:'fire',x:3,y:4},{type:'speed',x:5,y:2},{type:'speed',x:11,y:2},{type:'shield',x:6,y:6},{type:'coin',x:10,y:3},{type:'coin',x:6,y:7},{type:'coin',x:2,y:3},{type:'coin',x:10,y:7},{type:'coin',x:3,y:5},{type:'coin',x:4,y:7},{type:'coin',x:3,y:7},{type:'coin',x:9,y:7}] },
+  { id: 'builtin-fb03', name: 'Hilo infinito', rules: {timeLimit:280,lives:4}, skins: {},
+    player: {x:1,y:1}, exit: {x:13,y:6},
     tiles: [
       '###############',
       '#..B.B.B.B.B..#',
       '#.#B#B#.#B#B#B#',
       '#B.BB.B.B.BB.B#',
       '#.###B###B###.#',
-      '#B.B.B...B.B.B#',
+      '#B.B.BB.BB.B.B#',
       '#B#B#B#.#B#B#B#',
       '#....BBBBB....#',
       '#.###.###.###.#',
       '#BBB..B.B..B..#',
       '###############',
     ],
-    enemies: [{type:'wander',x:5,y:9},{type:'wander',x:9,y:9},{type:'wander',x:7,y:5},{type:'chaser',x:13,y:9}],
-    items: [{type:'key',x:13,y:5},{type:'bomb',x:3,y:5},{type:'bomb',x:9,y:5},{type:'bomb',x:1,y:9},{type:'fire',x:9,y:4},{type:'fire',x:2,y:9},{type:'fire',x:6,y:9},{type:'speed',x:11,y:1},{type:'kick',x:5,y:5},{type:'coin',x:7,y:7},{type:'coin',x:5,y:4},{type:'coin',x:13,y:2},{type:'coin',x:13,y:6},{type:'coin',x:4,y:3},{type:'coin',x:11,y:6}] },
-  { id: 'builtin-fb04', name: 'Estreno exclusivo', rules: {timeLimit:210,lives:4}, skins: {},
+    enemies: [{type:'wander',x:5,y:9},{type:'wander',x:9,y:9},{type:'chaser',x:13,y:9}],
+    items: [{type:'key',x:6,y:5},{type:'bomb',x:9,y:5},{type:'bomb',x:5,y:6},{type:'bomb',x:3,y:5},{type:'fire',x:8,y:5},{type:'fire',x:1,y:9},{type:'fire',x:9,y:4},{type:'speed',x:2,y:9},{type:'kick',x:6,y:9},{type:'coin',x:3,y:2},{type:'coin',x:13,y:5},{type:'coin',x:8,y:7},{type:'coin',x:5,y:4},{type:'coin',x:13,y:2},{type:'coin',x:5,y:7},{type:'shield',x:3,y:3}] },
+  { id: 'builtin-fb04', name: 'Estreno exclusivo', rules: {timeLimit:280,lives:4}, skins: {},
     player: {x:1,y:1}, exit: {x:13,y:11},
     tiles: [
       '###############',
@@ -866,16 +826,16 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
       '#.#.#B#B#B#.#.#',
       '#.BBB..B..BBB.#',
       '#.#B#B#.#B#B#.#',
-      '#B..B.....B..B#',
+      '#B..B..B..B..B#',
       '#B#.#.#.#.#.#B#',
       '#.BB.......BB.#',
       '#.#B#.#.#.#B#B#',
       '#..B.......BBB#',
       '###############',
     ],
-    enemies: [{type:'wander',x:13,y:1},{type:'wander',x:7,y:7},{type:'wander',x:1,y:11},{type:'chaser',x:5,y:11},{type:'chaser',x:9,y:11}],
-    items: [{type:'key',x:10,y:5},{type:'bomb',x:5,y:1},{type:'bomb',x:3,y:6},{type:'bomb',x:3,y:2},{type:'fire',x:10,y:1},{type:'fire',x:3,y:5},{type:'fire',x:11,y:3},{type:'speed',x:2,y:9},{type:'shield',x:9,y:1},{type:'coin',x:4,y:1},{type:'coin',x:12,y:11},{type:'coin',x:12,y:5},{type:'coin',x:13,y:3},{type:'coin',x:2,y:5},{type:'coin',x:11,y:6},{type:'coin',x:7,y:1},{type:'coin',x:7,y:1}] },
-  { id: 'builtin-fb05', name: 'Trending topic', rules: {timeLimit:220,lives:3}, skins: {},
+    enemies: [{type:'wander',x:13,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:5,y:11},{type:'chaser',x:9,y:11}],
+    items: [{type:'key',x:10,y:5},{type:'bomb',x:5,y:1},{type:'bomb',x:3,y:6},{type:'bomb',x:3,y:2},{type:'fire',x:10,y:1},{type:'fire',x:4,y:5},{type:'fire',x:13,y:3},{type:'speed',x:2,y:9},{type:'shield',x:9,y:1},{type:'coin',x:4,y:1},{type:'coin',x:12,y:11},{type:'coin',x:5,y:6},{type:'coin',x:11,y:3},{type:'coin',x:3,y:5},{type:'coin',x:11,y:6},{type:'coin',x:7,y:1},{type:'coin',x:7,y:1}] },
+  { id: 'builtin-fb05', name: 'Trending topic', rules: {timeLimit:340,lives:4}, skins: {},
     player: {x:1,y:1}, exit: {x:13,y:7},
     tiles: [
       '###############',
@@ -893,17 +853,17 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
       '###############',
     ],
     enemies: [{type:'wander',x:13,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:5,y:7},{type:'chaser',x:9,y:7},{type:'bomber',x:13,y:11}],
-    items: [{type:'key',x:8,y:5},{type:'bomb',x:6,y:11},{type:'bomb',x:3,y:2},{type:'fire',x:11,y:1},{type:'fire',x:8,y:1},{type:'speed',x:3,y:10},{type:'pass',x:3,y:11},{type:'life',x:1,y:7},{type:'coin',x:4,y:9},{type:'coin',x:13,y:2},{type:'coin',x:5,y:3},{type:'coin',x:11,y:5},{type:'coin',x:13,y:9},{type:'coin',x:9,y:11},{type:'coin',x:13,y:5}] },
-  { id: 'builtin-fb06', name: 'Zona de spoilers', rules: {timeLimit:210,lives:3}, skins: {},
-    player: {x:1,y:1}, exit: {x:11,y:9},
+    items: [{type:'key',x:8,y:5},{type:'bomb',x:6,y:11},{type:'bomb',x:3,y:2},{type:'bomb',x:11,y:1},{type:'fire',x:8,y:1},{type:'fire',x:3,y:10},{type:'fire',x:3,y:11},{type:'speed',x:1,y:7},{type:'pass',x:5,y:6},{type:'life',x:7,y:2},{type:'coin',x:5,y:3},{type:'coin',x:11,y:5},{type:'coin',x:13,y:9},{type:'coin',x:9,y:11},{type:'coin',x:13,y:5},{type:'coin',x:10,y:11},{type:'coin',x:7,y:11}] },
+  { id: 'builtin-fb06', name: 'Zona de spoilers', rules: {timeLimit:290,lives:3}, skins: {},
+    player: {x:1,y:1}, exit: {x:10,y:11},
     tiles: [
       '#################',
-      '#..BBBB..BBBB...#',
+      '#..BBBB...BBB...#',
       '#.#.#B#.#.#B#.#.#',
       '#B.B..BBBBB..B.B#',
       '#.#B#.#.#.#.#B#.#',
-      '#.BB.........BB.#',
-      '#.#.#.....B.#.#.#',
+      '#.BB...B.B...BB.#',
+      '#.#.#.B.B.B.#.#.#',
       '#B..BBB.B.BBB..B#',
       '#.#B#.#.#.#.#B#.#',
       '#B.BBBB...BBBB.B#',
@@ -911,10 +871,10 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
       '#...BBBBBBBBB...#',
       '#################',
     ],
-    enemies: [{type:'wander',x:15,y:1},{type:'wander',x:1,y:11},{type:'wander',x:7,y:6},{type:'wander',x:9,y:6},{type:'chaser',x:15,y:11},{type:'bomber',x:8,y:1}],
-    items: [{type:'key',x:5,y:10},{type:'bomb',x:5,y:7},{type:'bomb',x:1,y:7},{type:'fire',x:10,y:6},{type:'fire',x:3,y:5},{type:'speed',x:3,y:4},{type:'shield',x:5,y:1},{type:'coin',x:8,y:11},{type:'coin',x:15,y:9},{type:'coin',x:3,y:10},{type:'coin',x:13,y:9},{type:'coin',x:15,y:7},{type:'coin',x:10,y:11},{type:'coin',x:8,y:3}] },
-  { id: 'builtin-fb07', name: 'Granja de trolls', rules: {timeLimit:200,lives:3}, skins: {},
-    player: {x:1,y:1}, exit: {x:14,y:5},
+    enemies: [{type:'wander',x:15,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:15,y:11},{type:'bomber',x:8,y:1}],
+    items: [{type:'key',x:15,y:3},{type:'bomb',x:10,y:6},{type:'bomb',x:3,y:9},{type:'fire',x:6,y:3},{type:'fire',x:7,y:5},{type:'speed',x:4,y:9},{type:'shield',x:5,y:7},{type:'coin',x:12,y:7},{type:'coin',x:10,y:7},{type:'coin',x:4,y:7},{type:'coin',x:6,y:6},{type:'coin',x:5,y:1},{type:'coin',x:7,y:11},{type:'coin',x:15,y:9},{type:'kick',x:6,y:9}] },
+  { id: 'builtin-fb07', name: 'Granja de trolls', rules: {timeLimit:260,lives:3}, skins: {},
+    player: {x:1,y:1}, exit: {x:14,y:9},
     tiles: [
       '#################',
       '#..BBBB.B.BBB...#',
@@ -924,35 +884,35 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
       '#.BBB.......BBB.#',
       '#.#.###.#.###.#.#',
       '#BB....B.B....BB#',
-      '#.#B###.#.###.#.#',
-      '#B...##B#B##...B#',
+      '#.#.###.#.###.#.#',
+      '#B...##B#B##..BB#',
       '#.#.#B#.#.#B#.#.#',
-      '#..B..B...B..BB.#',
+      '#.BB..B...B..BB.#',
       '#################',
     ],
-    enemies: [{type:'wander',x:15,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:3,y:9},{type:'chaser',x:13,y:9},{type:'bomber',x:7,y:5},{type:'bomber',x:9,y:5}],
-    items: [{type:'key',x:5,y:10},{type:'bomb',x:1,y:9},{type:'bomb',x:12,y:5},{type:'fire',x:3,y:5},{type:'speed',x:12,y:1},{type:'kick',x:13,y:2},{type:'coin',x:3,y:2},{type:'coin',x:13,y:5},{type:'coin',x:7,y:2},{type:'coin',x:4,y:3},{type:'coin',x:12,y:3},{type:'coin',x:9,y:2},{type:'coin',x:15,y:9}] },
-  { id: 'builtin-fb08', name: 'Guerra de flames', rules: {timeLimit:190,lives:2}, skins: {enemies:{chaser:{speed:2.5}}},
-    player: {x:1,y:1}, exit: {x:17,y:9},
+    enemies: [{type:'wander',x:15,y:1},{type:'chaser',x:3,y:9},{type:'chaser',x:13,y:9},{type:'bomber',x:7,y:5},{type:'bomber',x:9,y:5}],
+    items: [{type:'key',x:12,y:3},{type:'bomb',x:1,y:3},{type:'bomb',x:9,y:9},{type:'fire',x:14,y:5},{type:'fire',x:12,y:5},{type:'speed',x:12,y:1},{type:'kick',x:13,y:2},{type:'coin',x:3,y:2},{type:'coin',x:1,y:7},{type:'coin',x:7,y:2},{type:'coin',x:1,y:4},{type:'coin',x:15,y:4},{type:'coin',x:9,y:2},{type:'coin',x:11,y:10},{type:'shield',x:6,y:11}] },
+  { id: 'builtin-fb08', name: 'Guerra de flames', rules: {timeLimit:330,lives:3}, skins: {enemies:{chaser:{speed:2.5}}},
+    player: {x:1,y:1}, exit: {x:17,y:5},
     tiles: [
       '###################',
       '#..BBBBBBBBBBBB...#',
       '#.#B#.#.#B#.#.#B#.#',
       '#BB..BBB.B.BBB..B.#',
-      '#.#.#.#.#B#.#.#.#.#',
-      '#BBBB...B.B...BBBB#',
-      '#.#B#B#B#B#B#B#B#.#',
+      '#.#.#.#B#B#B#.#.#.#',
+      '#BBBB.B.......BBBB#',
+      '#.#B#B#.#B#B#B#B#.#',
       '#.BBB...B.B...BBB.#',
       '#B#.#B#B#.#B#.#.#B#',
-      '#BB....BBBBB..B.BB#',
-      '#.#.#B#.#.#.#.#.#.#',
-      '#..B..BBB..BB..BB.#',
+      '#BB....BBBBBB.B.BB#',
+      '#.#.#.#.#B#.#.#.#.#',
+      '#.BB..BB...BB..BB.#',
       '###################',
     ],
-    enemies: [{type:'wander',x:17,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:7,y:5},{type:'chaser',x:11,y:5},{type:'chaser',x:9,y:11},{type:'bomber',x:5,y:9},{type:'bomber',x:13,y:9}],
-    items: [{type:'key',x:13,y:6},{type:'bomb',x:3,y:2},{type:'bomb',x:8,y:5},{type:'fire',x:10,y:7},{type:'fire',x:15,y:2},{type:'speed',x:7,y:6},{type:'shield',x:9,y:2},{type:'coin',x:5,y:3},{type:'coin',x:16,y:3},{type:'coin',x:14,y:1},{type:'coin',x:5,y:1},{type:'coin',x:1,y:5},{type:'coin',x:16,y:11},{type:'coin',x:17,y:8},{type:'coin',x:8,y:9}] },
-  { id: 'builtin-fb09', name: 'El algoritmo', rules: {timeLimit:200,lives:2}, skins: {enemies:{chaser:{speed:2.6},bomber:{speed:2.3}}},
-    player: {x:1,y:1}, exit: {x:13,y:13},
+    enemies: [{type:'wander',x:17,y:1},{type:'chaser',x:7,y:5},{type:'chaser',x:11,y:5},{type:'chaser',x:9,y:11},{type:'bomber',x:5,y:9},{type:'bomber',x:13,y:9}],
+    items: [{type:'key',x:9,y:10},{type:'bomb',x:7,y:4},{type:'bomb',x:14,y:1},{type:'bomb',x:4,y:5},{type:'fire',x:10,y:7},{type:'fire',x:15,y:2},{type:'speed',x:11,y:6},{type:'shield',x:9,y:2},{type:'coin',x:5,y:3},{type:'coin',x:16,y:3},{type:'coin',x:3,y:2},{type:'coin',x:5,y:1},{type:'coin',x:11,y:4},{type:'coin',x:16,y:11},{type:'coin',x:1,y:9},{type:'coin',x:9,y:9},{type:'kick',x:6,y:3}] },
+  { id: 'builtin-fb09', name: 'El algoritmo', rules: {timeLimit:270,lives:3}, skins: {enemies:{chaser:{speed:2.6},bomber:{speed:2.3}}},
+    player: {x:1,y:1}, exit: {x:13,y:9},
     tiles: [
       '###################',
       '#..B..BB...BB..B..#',
@@ -963,52 +923,107 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
       '#.#.#.#B#.#B#.#.#.#',
       '#.....B..B..B.....#',
       '#B#B#B#.#B#.#B#B#B#',
-      '#..BBB..B#...BBB..#',
-      '#B#B#.#.#B#.#.#B#B#',
+      '#..BBB..B#B..BBB..#',
+      '#B#B#.#B#B#.#.#B#B#',
       '#.BB.BBBBBBBBB.BB.#',
       '#.#.#.#.#.#.#.#.#B#',
       '#.B..BB.B.B.BB..BB#',
       '###################',
     ],
-    enemies: [{type:'wander',x:17,y:1},{type:'wander',x:1,y:13},{type:'chaser',x:5,y:5},{type:'chaser',x:13,y:5},{type:'chaser',x:9,y:13},{type:'bomber',x:7,y:9},{type:'bomber',x:11,y:9}],
-    items: [{type:'key',x:9,y:11},{type:'bomb',x:12,y:11},{type:'fire',x:6,y:7},{type:'speed',x:13,y:3},{type:'pass',x:15,y:9},{type:'coin',x:15,y:10},{type:'coin',x:14,y:9},{type:'coin',x:14,y:3},{type:'coin',x:3,y:2},{type:'coin',x:15,y:11},{type:'coin',x:8,y:9},{type:'coin',x:12,y:3},{type:'coin',x:10,y:13}] },
-  { id: 'builtin-fb10', name: 'Final de temporada', rules: {timeLimit:190,lives:2}, skins: {enemies:{chaser:{speed:2.7},bomber:{speed:2.4}}},
-    player: {x:1,y:1}, exit: {x:18,y:5},
+    enemies: [{type:'wander',x:17,y:1},{type:'wander',x:1,y:13},{type:'chaser',x:5,y:5},{type:'chaser',x:13,y:5},{type:'bomber',x:7,y:9},{type:'bomber',x:11,y:9}],
+    items: [{type:'key',x:14,y:3},{type:'bomb',x:10,y:11},{type:'fire',x:12,y:11},{type:'fire',x:11,y:11},{type:'speed',x:6,y:7},{type:'pass',x:12,y:3},{type:'coin',x:2,y:11},{type:'coin',x:9,y:10},{type:'coin',x:15,y:9},{type:'coin',x:15,y:3},{type:'coin',x:3,y:2},{type:'coin',x:16,y:11},{type:'coin',x:10,y:9},{type:'coin',x:13,y:3},{type:'shield',x:5,y:13}] },
+  { id: 'builtin-fb10', name: 'Final de temporada', rules: {timeLimit:310,lives:3}, skins: {enemies:{chaser:{speed:2.7},bomber:{speed:2.4}}},
+    player: {x:1,y:1}, exit: {x:19,y:8},
     tiles: [
       '#####################',
-      '#..BBBBB.B.B.BBBB...#',
+      '#..BBBBB.B.B.BBBB..B#',
       '#.#B#B#.#.#.#.#B#B#B#',
       '#BBBBBBB.B.B.BBBBBB.#',
-      '#.#B#.###B#B###.#B#.#',
-      '#.BB...#.....#...BB.#',
+      '#.#B#B###B#B###.#B#.#',
+      '#.BBB..#.....#...BB.#',
       '#.#B#.###.#.###.#B#.#',
-      '#...BB.#.....#.BB...#',
-      '#B#.#B###.#.###B#.#B#',
+      '#...BB.#B....#.BB...#',
+      '#B#.#B###B#.###B#.#B#',
       '#B..B.B#.B.B.#B.B..B#',
       '#.#B#.###B#B###.#B#.#',
-      '#......B.B.B.BB.....#',
-      '#.#B#B#.#B#B#.#B#B#.#',
-      '#.BBB.B.......B.BBBB#',
+      '#......B.B.B.B......#',
+      '#.#B#.#.#B#B#.#B#B#.#',
+      '#BBBB.B.......B.BBBB#',
       '#####################',
     ],
-    enemies: [{type:'wander',x:19,y:1},{type:'wander',x:1,y:13},{type:'chaser',x:5,y:5},{type:'chaser',x:15,y:5},{type:'chaser',x:5,y:11},{type:'chaser',x:15,y:11},{type:'bomber',x:9,y:7},{type:'bomber',x:11,y:7}],
-    items: [{type:'key',x:14,y:9},{type:'bomb',x:11,y:9},{type:'fire',x:7,y:11},{type:'speed',x:11,y:12},{type:'shield',x:5,y:3},{type:'coin',x:3,y:1},{type:'coin',x:11,y:1},{type:'coin',x:5,y:7},{type:'coin',x:4,y:13},{type:'coin',x:15,y:8},{type:'coin',x:5,y:2},{type:'coin',x:2,y:3},{type:'coin',x:17,y:10},{type:'coin',x:2,y:5}] },
+    enemies: [{type:'chaser',x:5,y:5},{type:'chaser',x:15,y:5},{type:'chaser',x:5,y:11},{type:'chaser',x:15,y:11},{type:'bomber',x:9,y:7},{type:'bomber',x:11,y:7}],
+    items: [{type:'key',x:14,y:3},{type:'bomb',x:4,y:1},{type:'bomb',x:2,y:3},{type:'fire',x:9,y:9},{type:'fire',x:11,y:10},{type:'speed',x:11,y:12},{type:'shield',x:6,y:3},{type:'coin',x:3,y:1},{type:'coin',x:13,y:1},{type:'coin',x:5,y:7},{type:'coin',x:4,y:13},{type:'coin',x:5,y:8},{type:'coin',x:5,y:2},{type:'coin',x:3,y:3},{type:'coin',x:17,y:10},{type:'coin',x:4,y:5}] },
 ] };
 const builtinLevel = id => { const L = BUILTIN_PACK.levels.find(x => x.id === id); return L ? normalizeLevel(L) : null; };
-const getAnyLevel = async id => id === 'builtin-test' ? makeTestLevel() : builtinLevel(id) || await Store.getLevel(id);
+const getAnyLevel = async id => builtinLevel(id) || await Store.getLevel(id);
 const isBuiltin = id => String(id).startsWith('builtin-');
 
 /* ---------- Dificultad estimada de un nivel (1-100) ----------
-   Suma ponderada de ocho factores, cada uno entre 0 y 1:
-     enemigos 35   peso de cada enemigo (Opinólogo 1, Spoiler 2,2, Troll 3) × velocidad y vida respecto a las normales, /22
-     densidad 10   enemigos por cada 100 casillas transitables, /8
-     cercanía 10   (14 − pasos desde el inicio al enemigo más cercano, contando bloques como paso) /10
-     tiempo   10   (240 − segundos del límite) /180
+   Tiempo necesario (estimateLevelTime): lo que tarda un jugador normal en cumplir el objetivo, en segundos:
+     recorrido   camino más barato inicio → llave → salida (Dijkstra): cada casilla cuesta 1/velocidad efectiva
+                 (70 % de la inicial, por giros y esperas) y cada bloque además mecha + llama + 1 s de ir y volver;
+                 si la llave o la salida están escondidas bajo un bloque, ese tramo ×1,6 (hay que buscarlas)
+     enemigos    por cada uno: la mitad del camino hasta su sitio (se mueven y salen al encuentro)
+                 + intentos × (mecha + 1,5 s); intentos: Opinólogo 1,5 · Spoiler 1,2 · Troll 1,5 por cada vida
+     margen      10 s
+   Dificultad: suma ponderada de ocho factores, cada uno entre 0 y 1:
+     tiempo   25   (tiempo necesario / tiempo límite − 0,25) / 0,65: hasta un 25 % del límite no aprieta; desde el 90 %, al máximo
+     enemigos 30   peso de cada enemigo (Opinólogo 1, Spoiler 2,2, Troll 3) × velocidad y vida respecto a las normales, /22
+     mejoras  12   1 − (mejoras del mapa + bombas y alcance iniciales de más + velocidad inicial de más) /12
      vidas    10   (5 − vidas) /4
-     mejoras  15   1 − (mejoras del mapa + bombas y alcance iniciales de más) /12
-     objetivo  5   solo enemigos 0 · enemigos y salida 0,5 · llave y salida 1
-     tamaño    5   (casillas transitables − 60) /200 */
-const DIFFICULTY_WEIGHTS = { enemies: 35, density: 10, closeness: 10, time: 10, lives: 10, upgrades: 15, goal: 5, size: 5 };
+     densidad  8   enemigos por cada 100 casillas transitables, /8
+     cercanía  7   (14 − pasos desde el inicio al enemigo más cercano) /10
+     objetivo  4   solo enemigos 0 · con salida 0,5 · con llave 1
+     tamaño    4   (casillas transitables − 60) /200 */
+const DIFFICULTY_WEIGHTS = { time: 25, enemies: 30, upgrades: 12, lives: 10, density: 8, closeness: 7, goal: 4, size: 4 };
+const DIFFICULTY_NAMES = { time: 'Tiempo', enemies: 'Enemigos', upgrades: 'Mejoras', lives: 'Vidas', density: 'Densidad', closeness: 'Cercanía', goal: 'Objetivo', size: 'Tamaño' };
+function levelPathCosts(L, from, R) {
+  const W = L.tiles[0].length, H = L.tiles.length;
+  const step = 1 / (R.startSpeed * 0.7), crate = R.bombTimer + R.flameTime + 1;
+  const cost = new Float64Array(W * H).fill(Infinity), done = new Uint8Array(W * H);
+  cost[from.y * W + from.x] = 0;
+  // Dijkstra sencillo (los mapas son pequeños)
+  for (;;) {
+    let k = -1, best = Infinity;
+    for (let i = 0; i < W * H; i++) if (!done[i] && cost[i] < best) { best = cost[i]; k = i; }
+    if (k < 0) break;
+    done[k] = 1;
+    const x = k % W, y = (k - x) / W;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = x + dx, b = y + dy, t = L.tiles[b]?.[a];
+      if (!t || t === '#') continue;
+      const c = best + step + (t === 'B' ? crate : 0);
+      if (c < cost[b * W + a]) cost[b * W + a] = c;
+    }
+  }
+  return p => cost[p.y * W + p.x];
+}
+function estimateLevelTime(L) {
+  const R = { ...DEFAULT_RULES, ...(L.rules || {}) };
+  const mode = R.victory, enemies = L.enemies || [];
+  const needEnemies = mode.startsWith('enemies') && enemies.length > 0, needKey = mode.includes('key'), needExit = mode.endsWith('exit');
+  const hidden = p => L.tiles[p.y]?.[p.x] === 'B';
+  let route = 0, at = L.player;
+  const key = (L.items || []).find(i => i.type === 'key');
+  for (const target of [needKey && key, needExit && L.exit]) {
+    if (!target) continue;
+    const c = levelPathCosts(L, at, R)(target);
+    if (c < Infinity) route += c * (hidden(target) ? 1.6 : 1);
+    at = target;
+  }
+  let hunt = 0;
+  if (needEnemies) {
+    const fromStart = levelPathCosts(L, L.player, R);
+    const TRIES = { wander: 1.5, chaser: 1.2, bomber: 1.5 };
+    for (const e of enemies) {
+      const base = ENEMY_TYPES[e.type], hp = L.skins?.enemies?.[e.type]?.hp || base.hp;
+      const c = fromStart(e);
+      hunt += (c < Infinity ? c / 2 : 0) + (TRIES[e.type] || 1.5) * (e.type === 'bomber' ? hp : 1) * (R.bombTimer + 1.5);
+    }
+  }
+  const needed = Math.round(route + hunt + 10);
+  return { needed, route: Math.round(route), hunt: Math.round(hunt), limit: R.timeLimit };
+}
 function levelDifficulty(L, detail = false) {
   const R = { ...DEFAULT_RULES, ...(L.rules || {}) };
   const W = L.tiles[0].length, H = L.tiles.length;
@@ -1034,15 +1049,16 @@ function levelDifficulty(L, detail = false) {
   const near = Math.min(99, ...(L.enemies || []).map(e => d[e.y * W + e.x]));
   const UPGRADE = { bomb: 1, fire: 1, speed: 1, kick: 1, pass: 1, shield: 1, life: 2 };
   const ups = (L.items || []).reduce((s, it) => s + (UPGRADE[it.type] || 0), 0)
-            + (R.startBombs - 1) * 2 + (R.startRange - 2) * 2;
+            + (R.startBombs - 1) * 2 + (R.startRange - 2) * 2 + Math.max(0, R.startSpeed - DEFAULT_RULES.startSpeed) * 2;
   const n = (L.enemies || []).length;
+  const time = estimateLevelTime(L);
   const parts = {
+    time: clamp((time.needed / R.timeLimit - 0.25) / 0.65),
     enemies: clamp(threat / 22),
+    upgrades: clamp(1 - ups / 12),
+    lives: clamp((5 - R.lives) / 4),
     density: clamp(n / open * 100 / 8),
     closeness: n ? clamp((14 - near) / 10) : 0,
-    time: clamp((240 - R.timeLimit) / 180),
-    lives: clamp((5 - R.lives) / 4),
-    upgrades: clamp(1 - ups / 12),
     goal: { 'enemies': 0, 'enemies-exit': 0.5, 'enemies-key-exit': 1, 'exit': 0.5, 'key-exit': 1 }[R.victory] ?? 0.5,
     size: clamp((open - 60) / 200),
   };
@@ -1051,7 +1067,7 @@ function levelDifficulty(L, detail = false) {
   total = Math.max(1, Math.min(100, Math.round(total)));
   if (!detail) return total;
   for (const k in parts) parts[k] = Math.round(parts[k] * DIFFICULTY_WEIGHTS[k] * 10) / 10;
-  return { total, parts };
+  return { total, parts, time };
 }
 
 /* =====================================================================
@@ -2808,8 +2824,8 @@ $('#btnPack').onclick = async () => {
 };
 
 /* ---------- Carrusel de niveles del menú: vista previa y nombre ----------
-   Orden: paquete incluido (si está activo), los de los grupos activos (en su orden), los sueltos (del más reciente
-   al más antiguo) y el nivel de prueba. Un nivel que solo está en grupos desactivados no sale.
+   Orden: paquete incluido (si está activo), los de los grupos activos (en su orden) y los sueltos (del más reciente
+   al más antiguo). Un nivel que solo está en grupos desactivados no sale.
    El elegido se recuerda en localStorage 'fbLevelSel'. */
 const Carousel = { items: [], slides: [], i: 0 };
 async function orderedLevels(onlyActive = false) {
@@ -2852,7 +2868,7 @@ function drawLevelPreview(cv, L) {
 }
 async function refreshCarousel() {
   const Gs = await loadGroups();
-  const items = [...(Gs.builtinOff ? [] : BUILTIN_PACK.levels.map(normalizeLevel)), ...await orderedLevels(true), makeTestLevel()];
+  const items = [...(Gs.builtinOff ? [] : BUILTIN_PACK.levels.map(normalizeLevel)), ...await orderedLevels(true)];
   const keep = Carousel.items[Carousel.i]?.id || localStorage.getItem('fbLevelSel');
   Carousel.items = items;
   Carousel.i = Math.max(0, items.findIndex(L => L.id === keep));
@@ -2890,10 +2906,10 @@ function selectLevel(j) {
   layoutCarousel();
 }
 const playSelected = () => { const L = Carousel.items[Carousel.i]; if (L) playLevelById(L.id); };
-// Siguiente del carrusel tras ganar (el nivel de prueba no cuenta como siguiente)
+// Siguiente del carrusel tras ganar
 function nextLevelIndex(id) {
-  const i = Carousel.items.findIndex(L => L.id === id), n = Carousel.items[i + 1];
-  return i >= 0 && n && n.id !== 'builtin-test' ? i + 1 : -1;
+  const i = Carousel.items.findIndex(L => L.id === id);
+  return i >= 0 && Carousel.items[i + 1] ? i + 1 : -1;
 }
 $('#btnNext').onclick = () => {
   const j = currentLevel ? nextLevelIndex(currentLevel.id) : -1;
@@ -2937,7 +2953,7 @@ async function refreshLevelList() {
   let levels;
   try { levels = await orderedLevels(); await Store.listLevels(); }
   catch { list.innerHTML = '<div class="empty">No se puede acceder al almacenamiento del navegador.</div>'; return; }
-  const rows = [{ id: 'builtin-test', name: 'Nivel de prueba', builtin: true }, ...levels];
+  const rows = levels;
   const records = (await Store.getMeta('records').catch(() => null)) || {};
   list.innerHTML = '';
   for (const L of rows) {
@@ -2947,14 +2963,14 @@ async function refreshLevelList() {
     name.textContent = L.name;
     const sub = document.createElement('small');
     let dif = '';
-    try { dif = ' · dificultad ' + levelDifficulty(L.builtin ? makeTestLevel() : normalizeLevel(L)); } catch {}
-    sub.innerHTML = esc((L.builtin ? 'Integrado' : (L.width ? `${L.width}×${L.height}` : '') + (L.updated ? ' · ' + new Date(L.updated).toLocaleDateString() : '')) + dif)
+    try { dif = ' · dificultad ' + levelDifficulty(normalizeLevel(L)); } catch {}
+    sub.innerHTML = esc((L.width ? `${L.width}×${L.height}` : '') + (L.updated ? ' · ' + new Date(L.updated).toLocaleDateString() : '') + dif)
       + (records[L.id] ? ` · ${ic('trophy')} ${records[L.id].score}` : '');
     name.appendChild(sub);
     row.appendChild(name);
-    if (!L.builtin) rowButton(row, 'pencil', 'Editar', () => { location.href = 'editor.html?level=' + encodeURIComponent(L.id); });
-    rowButton(row, 'download', 'Exportar .zip', async () => { try { await exportLevelZip(L.builtin ? makeTestLevel() : L); } catch (e) { toast('Error al exportar: ' + e.message); } });
-    if (!L.builtin) rowButton(row, 'trash', 'Borrar', async () => {
+    rowButton(row, 'pencil', 'Editar', () => { location.href = 'editor.html?level=' + encodeURIComponent(L.id); });
+    rowButton(row, 'download', 'Exportar .zip', async () => { try { await exportLevelZip(L); } catch (e) { toast('Error al exportar: ' + e.message); } });
+    rowButton(row, 'trash', 'Borrar', async () => {
       if (!confirm(`¿Borrar "${L.name}"? No se puede deshacer.`)) return;
       await Store.deleteLevel(L.id);
       const Gs = await loadGroups(); Gs.groups.forEach(g => { g.levels = g.levels.filter(id => id !== L.id); }); await saveGroups(Gs);
@@ -2962,6 +2978,7 @@ async function refreshLevelList() {
     });
     list.appendChild(row);
   }
+  if (!rows.length) list.innerHTML = '<p class="hint">Aún no tienes niveles propios: créalos con el editor o impórtalos.</p>';
 }
 async function refreshGroupList() {
   const list = $('#groupList');
@@ -3378,7 +3395,7 @@ function startPreview() {
 }
 
 // Para depurar desde la consola
-window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile, ITEM_TYPES, ENEMY_TYPES, VICTORY_MODES,
+window.FB = { get G() { return G; }, Store, normalizeLevel, startLevel, levelDifficulty, estimateLevelTime, BUILTIN_PACK, exportLevelZip, importLevelFile, ITEM_TYPES, ENEMY_TYPES, VICTORY_MODES,
   AR, startXR, exitAR, enemySeesBomb, placeBombAt, camera, renderer, ic, ICONS, MODELS, PROC_MODELS, modelsReady, makeCharacterMesh, THREE,
   get lastLoopError() { return lastLoopError; } };
 </script>
