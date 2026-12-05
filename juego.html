@@ -79,6 +79,7 @@
   /* Realidad aumentada */
   html.ar,html.ar body{background:transparent!important}
   html.ar body::before{display:none}
+  html:not(.can-ar) .arOnly{display:none} /* textos sobre la AR: solo en dispositivos que la admiten */
   #arBar{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 60px);display:flex;flex-direction:column;gap:6px;z-index:4}
   #arHint{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--panel);padding:14px 18px;border-radius:16px;
     font-weight:800;text-align:center;max-width:82vw;pointer-events:none;z-index:4;box-shadow:0 6px 20px rgba(0,0,0,.3)}
@@ -195,7 +196,7 @@
 <div class="overlay" id="menu">
   <div class="card">
     <h1 class="logo"><i data-ic="bomb"></i> <span>FRIKIBOMBER</span></h1>
-    <p>Bomberman en 3D y en AR · <i>«Si no funciona, no lo toques»</i></p>
+    <p>Bomberman en 3D<span class="arOnly"> y en AR</span> · <i>«Si no funciona, no lo toques»</i></p>
     <button class="btn" id="btnPlayTest"><i data-ic="play"></i> Jugar nivel de prueba</button>
     <button class="btn sec" id="btnHelp"><i data-ic="help"></i> Cómo jugar</button>
     <button class="btn sec" id="btnFaces"><i data-ic="smile"></i> Personajes y caras</button>
@@ -217,7 +218,7 @@
     <ul>
       <li><b>Móvil</b>: arrastra en la mitad izquierda para moverte (joystick) y pulsa <i data-ic="bomb"></i> para poner una bomba.</li>
       <li><b>PC</b>: WASD o flechas para moverte, espacio para la bomba, Esc para pausar.</li>
-      <li><i data-ic="video"></i> cambia la cámara (seguir al jugador o ver todo el tablero) y <i data-ic="goggles"></i> abre la realidad aumentada (solo en móviles Android compatibles).</li>
+      <li><i data-ic="video"></i> cambia la cámara (seguir al jugador o ver todo el tablero)<span class="arOnly"> y <i data-ic="goggles"></i> abre la realidad aumentada</span>.</li>
     </ul>
     <h2>Objetivo</h2>
     <ul>
@@ -2560,7 +2561,11 @@ async function exitAR() {
 /* ---------- WebXR ---------- */
 const xrSupported = async () => !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
 // El botón de AR solo aparece en los dispositivos que la admiten (Android con ARCore y Chrome)
-xrSupported().then(ok => { AR.supported = ok; if (!AR.mode) $('#btnAR').classList.toggle('hidden', !ok); });
+xrSupported().then(ok => {
+  AR.supported = ok;
+  document.documentElement.classList.toggle('can-ar', ok);
+  if (!AR.mode) $('#btnAR').classList.toggle('hidden', !ok);
+});
 
 async function startXR() {
   if (!(await xrSupported())) { toast('Este dispositivo no admite la realidad aumentada.'); return; }
