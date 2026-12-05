@@ -24,6 +24,25 @@ En iPhone el navegador no permite la pantalla completa: hay que usar «Compartir
 
 Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (Esc pausa). En el menú está «Cómo jugar».
 
+## Menú
+
+- El menú principal solo tiene **Jugar**, **Cómo jugar**, **Configuración** y el **carrusel de niveles**: el nivel elegido
+  en el centro (vista previa del mapa y nombre) y sus vecinos cortados a los lados, desvaneciéndose hacia fuera. Se cambia
+  deslizando, con las flechas (también del teclado) o tocando uno de los lados; tocar el del centro o Intro lo juega.
+  Orden: nivel de prueba, los de los grupos y luego los sueltos (del más reciente al más antiguo). Se recuerda el último.
+- **Configuración**: mejoras aleatorias, sonido, pantalla completa, paquete de personajes y caras, la lista de niveles
+  (editar, exportar, borrar), importar, el editor y los grupos.
+- La pausa solo tiene continuar, reiniciar, editar el nivel, pantalla completa y volver al menú.
+
+## Grupos de niveles
+
+- En Configuración → Grupos de niveles: crear, renombrar, borrar (no borra sus niveles) y elegir sus niveles con casillas.
+  Un nivel puede estar en varios grupos.
+- **Exportar** un grupo genera `<nombre>.niveles.zip`: `grupo.json` (`{tipo:'paquete-niveles', version:1, nombre, niveles:[{carpeta, nombre}]}`)
+  y cada nivel en `niveles/NN-nombre/` con su `level.json`, `assets.json` y `assets/` (como el .zip de un nivel suelto).
+- **Importar** (en Configuración o en el editor) reconoce el paquete y lo añade como grupo nuevo con todos sus niveles.
+- Se guardan en IndexedDB (`meta 'levelGroups'`).
+
 ## Estado
 
 Todas las fases están hechas:

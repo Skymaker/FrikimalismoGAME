@@ -547,45 +547,101 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-async function exportLevelZip(L) {
-  const JSZip = await loadJSZip();
-  const zip = new JSZip();
+/* Un nivel dentro de un .zip, en la raíz o en una carpeta 'dir/': level.json + assets.json + assets/ */
+async function addLevelToZip(zip, L, dir = '') {
   const manifest = [];
   for (const id of collectAssetIds(L.skins)) {
     const a = await Store.getAsset(id);
     if (!a) continue;
     const path = `assets/${id}.${EXT[a.mime] || (a.kind === 'glb' ? 'glb' : 'bin')}`;
-    zip.file(path, a.blob);
+    zip.file(dir + path, a.blob);
     manifest.push({ id, name: a.name, kind: a.kind, mime: a.mime, path });
   }
   const { updated, ...clean } = L;
-  zip.file('level.json', JSON.stringify(clean, null, 2));
-  zip.file('assets.json', JSON.stringify(manifest, null, 2));
-  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(L.name) + '.frikibomber.zip');
+  zip.file(dir + 'level.json', JSON.stringify(clean, null, 2));
+  zip.file(dir + 'assets.json', JSON.stringify(manifest, null, 2));
 }
-
-async function importLevelFile(file) {
-  let L;
-  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
-    L = normalizeLevel(JSON.parse(await file.text()));
-  } else {
-    const JSZip = await loadJSZip();
-    const zip = await JSZip.loadAsync(file);
-    const lj = zip.file('level.json');
-    if (!lj) throw new Error('El .zip no contiene level.json');
-    L = normalizeLevel(JSON.parse(await lj.async('string')));
-    const mf = zip.file('assets.json');
-    const manifest = mf ? JSON.parse(await mf.async('string')) : [];
-    for (const m of manifest) {
-      const f = zip.file(m.path);
-      if (!f || !String(m.id).startsWith('asset_')) continue;
-      const blob = new Blob([await f.async('arraybuffer')], { type: m.mime || '' });
-      await Store.putAsset({ id: m.id, name: m.name || m.id, kind: m.kind || 'image', mime: m.mime || '', blob, created: Date.now() });
-    }
+async function readLevelFromZip(zip, dir = '') {
+  const lj = zip.file(dir + 'level.json');
+  if (!lj) throw new Error('El .zip no contiene level.json');
+  const L = normalizeLevel(JSON.parse(await lj.async('string')));
+  const mf = zip.file(dir + 'assets.json');
+  const manifest = mf ? JSON.parse(await mf.async('string')) : [];
+  for (const m of manifest) {
+    const f = zip.file(dir + m.path);
+    if (!f || !String(m.id).startsWith('asset_')) continue;
+    const blob = new Blob([await f.async('arraybuffer')], { type: m.mime || '' });
+    await Store.putAsset({ id: m.id, name: m.name || m.id, kind: m.kind || 'image', mime: m.mime || '', blob, created: Date.now() });
   }
   await Store.putLevel(L);
   return L;
 }
+
+async function exportLevelZip(L) {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  await addLevelToZip(zip, L);
+  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(L.name) + '.frikibomber.zip');
+}
+
+/* ---------- Grupos de niveles: meta 'levelGroups' = {groups: [{id, name, levels: [ids], created}]} ----------
+   Un nivel puede estar en varios grupos. El nivel de prueba integrado no entra en grupos.
+   Paquete <nombre>.niveles.zip: grupo.json {tipo:'paquete-niveles', version:1, nombre, niveles:[{carpeta, nombre}]}
+   y cada nivel en su carpeta niveles/NN-nombre/ (con su level.json, assets.json y assets/). */
+async function loadGroups() {
+  const v = await Store.getMeta('levelGroups').catch(() => null);
+  return { groups: Array.isArray(v?.groups) ? v.groups : [] };
+}
+const saveGroups = Gs => Store.setMeta('levelGroups', Gs);
+function uniqueGroupName(Gs, name) {
+  const taken = new Set(Gs.groups.map(g => g.name));
+  let n = name || 'Grupo', k = 2;
+  while (taken.has(n)) n = `${name} (${k++})`;
+  return n;
+}
+async function exportGroupZip(group) {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip(), niveles = [];
+  for (const id of group.levels) {
+    const L = await Store.getLevel(id);
+    if (!L) continue;
+    const carpeta = `niveles/${String(niveles.length + 1).padStart(2, '0')}-${slug(L.name)}/`;
+    await addLevelToZip(zip, L, carpeta);
+    niveles.push({ carpeta, nombre: L.name });
+  }
+  if (!niveles.length) throw new Error('El grupo no tiene niveles');
+  zip.file('grupo.json', JSON.stringify({ tipo: 'paquete-niveles', version: 1, nombre: group.name, niveles }, null, 2));
+  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(group.name) + '.niveles.zip');
+}
+
+/* Importa un nivel (.json o .zip) o un paquete de niveles (.zip con grupo.json, que pasa a ser un grupo nuevo).
+   Devuelve {levels, group} (group = null si era un nivel suelto). */
+async function importLevelsFile(file) {
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+    const L = normalizeLevel(JSON.parse(await file.text()));
+    await Store.putLevel(L);
+    return { levels: [L], group: null };
+  }
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(file);
+  const gj = zip.file('grupo.json');
+  if (!gj) return { levels: [await readLevelFromZip(zip)], group: null };
+  const meta = JSON.parse(await gj.async('string'));
+  if (meta?.tipo !== 'paquete-niveles') throw new Error('grupo.json no es un paquete de niveles');
+  const levels = [];
+  for (const n of Array.isArray(meta.niveles) ? meta.niveles : []) {
+    const dir = String(n?.carpeta || '');
+    if (dir && zip.file(dir + 'level.json')) levels.push(await readLevelFromZip(zip, dir));
+  }
+  if (!levels.length) throw new Error('El paquete no tiene niveles');
+  const Gs = await loadGroups();
+  const base = String(meta.nombre || file.name.replace(/\.niveles\.zip$|\.zip$/i, '')).slice(0, 60);
+  const group = { id: uid('group'), name: uniqueGroupName(Gs, base), levels: levels.map(L => L.id), created: Date.now() };
+  Gs.groups.push(group);
+  await saveGroups(Gs);
+  return { levels, group };
+}
+const importLevelFile = async file => (await importLevelsFile(file)).levels[0];
 
 /* ---------- Nivel de prueba integrado ---------- */
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -1428,6 +1484,7 @@ async function showLevels() {
     b('trash', 'Borrar', async () => {
       if (!confirm(`¿Borrar "${lv.name}"? No se puede deshacer.`)) return;
       await Store.deleteLevel(lv.id);
+      const Gs = await loadGroups(); Gs.groups.forEach(g => { g.levels = g.levels.filter(i => i !== lv.id); }); await saveGroups(Gs);
       if (lv.id === L.id) { dirty = true; $('#dirty').classList.remove('hidden'); history.replaceState(null, '', 'editor.html'); }
       showLevels();
     });

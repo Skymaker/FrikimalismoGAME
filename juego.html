@@ -103,6 +103,26 @@
   #arHint{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--panel);padding:14px 18px;border-radius:16px;
     font-weight:800;text-align:center;max-width:82vw;pointer-events:none;z-index:4;box-shadow:0 6px 20px rgba(0,0,0,.3)}
   .card.wide{max-width:520px}
+  /* Carrusel de niveles: el elegido en el centro y los vecinos cortados por los lados, desvaneciéndose hacia fuera */
+  .carousel{position:relative;margin:12px -22px 4px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+  .carSizer{width:62%;margin:0 auto;visibility:hidden}
+  .carSizer i{display:block;aspect-ratio:4/3}
+  .carSizer b,.slide b{display:block;margin:8px 0 4px;font-size:17px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .slide{position:absolute;top:0;left:19%;width:62%;transition:transform .35s ease,opacity .35s;cursor:pointer;text-align:center}
+  .slide canvas{display:block;width:100%;aspect-ratio:4/3;border-radius:16px;background:#1b2140;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .slide.cur canvas{outline:3px solid var(--accent);outline-offset:-3px}
+  .slide.left{-webkit-mask-image:linear-gradient(to left,#000 30%,transparent 92%);mask-image:linear-gradient(to left,#000 30%,transparent 92%)}
+  .slide.right{-webkit-mask-image:linear-gradient(to right,#000 30%,transparent 92%);mask-image:linear-gradient(to right,#000 30%,transparent 92%)}
+  .slide.off{opacity:0;pointer-events:none}
+  .carNav{position:absolute;top:calc(31% * .75 - 20px);width:40px;height:40px;border:0;border-radius:50%;background:rgba(17,20,42,.6);
+    color:#fff;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center;padding:0}
+  .carNav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .carNav.prev{left:8px} .carNav.next{right:8px}
+  .carNav:disabled{opacity:0;pointer-events:none}
+  .card .hint{font-size:13px;opacity:.65;margin:2px 0 6px;text-align:left}
+  .groupLevels{background:rgba(0,0,0,.18);border-radius:12px;padding:6px 10px;margin:-2px 0 8px}
+  .groupLevels label{display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer}
+  .groupLevels input{width:20px;height:20px;accent-color:var(--accent)}
   .row2{display:flex;gap:8px}
   .row2 .btn{flex:1;margin:4px 0}
   .btn:disabled{opacity:.4;cursor:default}
@@ -183,17 +203,39 @@
   <div class="card">
     <h1 class="logo"><i data-ic="bomb"></i> <span>FRIKIBOMBER</span></h1>
     <p>Bomberman en 3D<span class="arOnly"> y en AR</span> · <i>«Si no funciona, no lo toques»</i></p>
-    <button class="btn" id="btnPlayTest"><i data-ic="play"></i> Jugar nivel de prueba</button>
+    <div class="carousel" id="carousel" aria-roledescription="carrusel" aria-label="Niveles">
+      <div class="carTrack" id="carTrack"></div>
+      <button class="carNav prev" id="carPrev" aria-label="Nivel anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="carNav next" id="carNext" aria-label="Nivel siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <button class="btn" id="btnPlay"><i data-ic="play"></i> Jugar</button>
     <button class="btn sec" id="btnHelp"><i data-ic="help"></i> Cómo jugar</button>
-    <button class="btn sec hidden" id="btnPack" title="Cambiar de paquete de caras"></button>
-    <a class="btn sec" href="caras.html" style="text-decoration:none"><i data-ic="smile"></i> Caras y paquetes</a>
-    <a class="btn sec" href="editor.html" style="text-decoration:none"><i data-ic="tools"></i> Editor de niveles</a>
-    <h2>Mis niveles</h2>
-    <div class="list" id="levelList"></div>
-    <button class="btn sec" id="btnImport"><i data-ic="folder"></i> Importar nivel (.zip / .json)</button>
+    <button class="btn sec" id="btnConfig"><i data-ic="gear"></i> Configuración</button>
+  </div>
+</div>
+
+<!-- Configuración: opciones, personajes, niveles y grupos -->
+<div class="overlay hidden" id="config">
+  <div class="card wide">
+    <h1><i data-ic="gear"></i> Configuración</h1>
+    <h2>Juego</h2>
     <button class="btn sec" id="btnRandom"></button>
     <button class="btn sec" id="btnSound"></button>
     <button class="btn sec" id="btnFull"></button>
+    <h2>Personajes</h2>
+    <button class="btn sec hidden" id="btnPack" title="Cambiar de paquete de caras"></button>
+    <a class="btn sec" href="caras.html" style="text-decoration:none"><i data-ic="smile"></i> Caras y paquetes</a>
+    <h2>Niveles</h2>
+    <div class="list" id="levelList"></div>
+    <div class="row2">
+      <button class="btn sec" id="btnImport"><i data-ic="folder"></i> Importar</button>
+      <a class="btn sec" href="editor.html" style="text-decoration:none"><i data-ic="tools"></i> Editor</a>
+    </div>
+    <p class="hint">Importar admite un nivel (.zip o .json) o un paquete de niveles (.niveles.zip), que se añade como grupo.</p>
+    <h2>Grupos de niveles</h2>
+    <div class="list" id="groupList"></div>
+    <button class="btn sec" id="btnNewGroup"><i data-ic="plus"></i> Nuevo grupo</button>
+    <button class="btn" id="btnConfigBack" style="margin-top:14px">Volver</button>
   </div>
 </div>
 
@@ -212,7 +254,7 @@
       <li>Las bombas explotan en cruz y rompen los bloques <i data-ic="crate"></i>. Debajo pueden esconderse objetos, la llave o la salida.</li>
       <li>Cada nivel tiene su objetivo (aparece al empezar y en la pausa). Normalmente: elimina a los enemigos, coge la llave y sal por la puerta.</li>
       <li>¡Cuidado con tus propias llamas! Si te alcanzan pierdes una vida y todas las mejoras. Lo que sobra de tiempo al ganar suma puntos.</li>
-      <li>Con «Mejoras: aleatorias» (en el menú o en la pausa) los power-ups cambian de tipo y de sitio en cada partida.</li>
+      <li>Con «Mejoras: aleatorias» (en Configuración) los power-ups cambian de tipo y de sitio en cada partida.</li>
     </ul>
     <h2>Objetos</h2>
     <div class="helpGrid" id="helpItems"></div>
@@ -229,10 +271,7 @@
     <div class="goal" id="pauseGoal"></div>
     <button class="btn" id="btnResume">Continuar</button>
     <button class="btn sec" id="btnRestart">Reiniciar nivel</button>
-    <button class="btn sec" id="btnExportCur"><i data-ic="download"></i> Exportar este nivel</button>
     <button class="btn sec" id="btnEditCur"><i data-ic="pencil"></i> Editar este nivel</button>
-    <button class="btn sec" id="btnRandom2" title="Se aplica al reiniciar"></button>
-    <button class="btn sec" id="btnSound2"></button>
     <button class="btn sec" id="btnFull2"></button>
     <button class="btn sec" id="btnMenu">Menú principal</button>
   </div>
@@ -569,45 +608,101 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-async function exportLevelZip(L) {
-  const JSZip = await loadJSZip();
-  const zip = new JSZip();
+/* Un nivel dentro de un .zip, en la raíz o en una carpeta 'dir/': level.json + assets.json + assets/ */
+async function addLevelToZip(zip, L, dir = '') {
   const manifest = [];
   for (const id of collectAssetIds(L.skins)) {
     const a = await Store.getAsset(id);
     if (!a) continue;
     const path = `assets/${id}.${EXT[a.mime] || (a.kind === 'glb' ? 'glb' : 'bin')}`;
-    zip.file(path, a.blob);
+    zip.file(dir + path, a.blob);
     manifest.push({ id, name: a.name, kind: a.kind, mime: a.mime, path });
   }
   const { updated, ...clean } = L;
-  zip.file('level.json', JSON.stringify(clean, null, 2));
-  zip.file('assets.json', JSON.stringify(manifest, null, 2));
-  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(L.name) + '.frikibomber.zip');
+  zip.file(dir + 'level.json', JSON.stringify(clean, null, 2));
+  zip.file(dir + 'assets.json', JSON.stringify(manifest, null, 2));
 }
-
-async function importLevelFile(file) {
-  let L;
-  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
-    L = normalizeLevel(JSON.parse(await file.text()));
-  } else {
-    const JSZip = await loadJSZip();
-    const zip = await JSZip.loadAsync(file);
-    const lj = zip.file('level.json');
-    if (!lj) throw new Error('El .zip no contiene level.json');
-    L = normalizeLevel(JSON.parse(await lj.async('string')));
-    const mf = zip.file('assets.json');
-    const manifest = mf ? JSON.parse(await mf.async('string')) : [];
-    for (const m of manifest) {
-      const f = zip.file(m.path);
-      if (!f || !String(m.id).startsWith('asset_')) continue;
-      const blob = new Blob([await f.async('arraybuffer')], { type: m.mime || '' });
-      await Store.putAsset({ id: m.id, name: m.name || m.id, kind: m.kind || 'image', mime: m.mime || '', blob, created: Date.now() });
-    }
+async function readLevelFromZip(zip, dir = '') {
+  const lj = zip.file(dir + 'level.json');
+  if (!lj) throw new Error('El .zip no contiene level.json');
+  const L = normalizeLevel(JSON.parse(await lj.async('string')));
+  const mf = zip.file(dir + 'assets.json');
+  const manifest = mf ? JSON.parse(await mf.async('string')) : [];
+  for (const m of manifest) {
+    const f = zip.file(dir + m.path);
+    if (!f || !String(m.id).startsWith('asset_')) continue;
+    const blob = new Blob([await f.async('arraybuffer')], { type: m.mime || '' });
+    await Store.putAsset({ id: m.id, name: m.name || m.id, kind: m.kind || 'image', mime: m.mime || '', blob, created: Date.now() });
   }
   await Store.putLevel(L);
   return L;
 }
+
+async function exportLevelZip(L) {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  await addLevelToZip(zip, L);
+  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(L.name) + '.frikibomber.zip');
+}
+
+/* ---------- Grupos de niveles: meta 'levelGroups' = {groups: [{id, name, levels: [ids], created}]} ----------
+   Un nivel puede estar en varios grupos. El nivel de prueba integrado no entra en grupos.
+   Paquete <nombre>.niveles.zip: grupo.json {tipo:'paquete-niveles', version:1, nombre, niveles:[{carpeta, nombre}]}
+   y cada nivel en su carpeta niveles/NN-nombre/ (con su level.json, assets.json y assets/). */
+async function loadGroups() {
+  const v = await Store.getMeta('levelGroups').catch(() => null);
+  return { groups: Array.isArray(v?.groups) ? v.groups : [] };
+}
+const saveGroups = Gs => Store.setMeta('levelGroups', Gs);
+function uniqueGroupName(Gs, name) {
+  const taken = new Set(Gs.groups.map(g => g.name));
+  let n = name || 'Grupo', k = 2;
+  while (taken.has(n)) n = `${name} (${k++})`;
+  return n;
+}
+async function exportGroupZip(group) {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip(), niveles = [];
+  for (const id of group.levels) {
+    const L = await Store.getLevel(id);
+    if (!L) continue;
+    const carpeta = `niveles/${String(niveles.length + 1).padStart(2, '0')}-${slug(L.name)}/`;
+    await addLevelToZip(zip, L, carpeta);
+    niveles.push({ carpeta, nombre: L.name });
+  }
+  if (!niveles.length) throw new Error('El grupo no tiene niveles');
+  zip.file('grupo.json', JSON.stringify({ tipo: 'paquete-niveles', version: 1, nombre: group.name, niveles }, null, 2));
+  downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(group.name) + '.niveles.zip');
+}
+
+/* Importa un nivel (.json o .zip) o un paquete de niveles (.zip con grupo.json, que pasa a ser un grupo nuevo).
+   Devuelve {levels, group} (group = null si era un nivel suelto). */
+async function importLevelsFile(file) {
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+    const L = normalizeLevel(JSON.parse(await file.text()));
+    await Store.putLevel(L);
+    return { levels: [L], group: null };
+  }
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(file);
+  const gj = zip.file('grupo.json');
+  if (!gj) return { levels: [await readLevelFromZip(zip)], group: null };
+  const meta = JSON.parse(await gj.async('string'));
+  if (meta?.tipo !== 'paquete-niveles') throw new Error('grupo.json no es un paquete de niveles');
+  const levels = [];
+  for (const n of Array.isArray(meta.niveles) ? meta.niveles : []) {
+    const dir = String(n?.carpeta || '');
+    if (dir && zip.file(dir + 'level.json')) levels.push(await readLevelFromZip(zip, dir));
+  }
+  if (!levels.length) throw new Error('El paquete no tiene niveles');
+  const Gs = await loadGroups();
+  const base = String(meta.nombre || file.name.replace(/\.niveles\.zip$|\.zip$/i, '')).slice(0, 60);
+  const group = { id: uid('group'), name: uniqueGroupName(Gs, base), levels: levels.map(L => L.id), created: Date.now() };
+  Gs.groups.push(group);
+  await saveGroups(Gs);
+  return { levels, group };
+}
+const importLevelFile = async file => (await importLevelsFile(file)).levels[0];
 
 /* ---------- Carga de assets como texturas ---------- */
 function blobToImage(blob) {
@@ -2396,9 +2491,10 @@ function popup(html) { // html: sólo texto propio o escapado con esc()
 }
 
 function setScreen(name) {
-  for (const id of ['menu', 'pause', 'over', 'arMenu', 'help']) $('#' + id).classList.toggle('hidden', id !== name);
-  document.body.classList.toggle('in-menu', name === 'menu' || name === 'help');
-  if (name === 'menu' || name === 'help') hideIntro();
+  for (const id of ['menu', 'pause', 'over', 'arMenu', 'help', 'config']) $('#' + id).classList.toggle('hidden', id !== name);
+  const inMenu = ['menu', 'help', 'config'].includes(name);
+  document.body.classList.toggle('in-menu', inMenu);
+  if (inMenu) hideIntro();
 }
 
 let toastTimer;
@@ -2423,11 +2519,11 @@ async function showMenu() {
   if (AR.mode) await exitAR();
   if (G && G.state !== 'over') G.state = 'menu';
   setScreen('menu');
-  await Promise.all([refreshLevelList(), refreshPackButton()]);
+  await refreshCarousel();
 }
 
 // Al volver de caras.html con «atrás» (página guardada en caché) el paquete puede haber cambiado
-addEventListener('pageshow', e => { if (e.persisted) refreshPackButton(); });
+addEventListener('pageshow', e => { if (e.persisted) { refreshPackButton(); refreshCarousel(); } });
 /* Paquete de caras en uso (se crean y editan en caras.html): con varios, el botón del menú pasa al siguiente */
 async function refreshPackButton() {
   const P = await loadPacks().catch(() => null);
@@ -2443,11 +2539,122 @@ $('#btnPack').onclick = async () => {
   toast(`${ic('smile')} Personajes de «${esc(activePack(P).name)}»`, true);
 };
 
+/* ---------- Carrusel de niveles del menú: vista previa y nombre ----------
+   Orden: nivel de prueba, los de los grupos (en su orden) y luego los sueltos, del más reciente al más antiguo.
+   El elegido se recuerda en localStorage 'fbLevelSel'. */
+const Carousel = { items: [], slides: [], i: 0 };
+async function orderedLevels() {
+  let levels = [];
+  try { levels = await Store.listLevels(); } catch {}
+  const Gs = await loadGroups();
+  const byId = new Map(levels.map(L => [L.id, L])), seen = new Set(), out = [];
+  for (const g of Gs.groups) for (const id of g.levels) if (byId.has(id) && !seen.has(id)) { seen.add(id); out.push(byId.get(id)); }
+  levels.sort((a, b) => (b.updated || 0) - (a.updated || 0)).forEach(L => { if (!seen.has(L.id)) out.push(L); });
+  return out;
+}
+// Mapa en miniatura: muros, bloques, suelo a cuadros, salida y objetos a la vista, jugador y enemigos
+function drawLevelPreview(cv, L) {
+  const W = cv.width = 320, H = cv.height = 240, x = cv.getContext('2d');
+  x.fillStyle = '#1b2140'; x.fillRect(0, 0, W, H);
+  const w = L.tiles[0].length, h = L.tiles.length, c = Math.min((W - 16) / w, (H - 16) / h);
+  const ox = (W - c * w) / 2, oy = (H - c * h) / 2;
+  const cell = (cx, cy) => [ox + cx * c, oy + cy * c];
+  for (let cy = 0; cy < h; cy++) for (let cx = 0; cx < w; cx++) {
+    const t = L.tiles[cy][cx], [px, py] = cell(cx, cy);
+    x.fillStyle = t === '#' ? '#5c6378' : t === 'B' ? '#e09f3e' : (cx + cy) % 2 ? '#7fc875' : '#8fd685';
+    x.fillRect(px, py, c + 0.5, c + 0.5);
+    if (t !== '.') { x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(px, py + c * 0.78, c + 0.5, c * 0.22); }
+  }
+  const open = p => p && L.tiles[p.y]?.[p.x] === '.';
+  const dot = (p, color, r) => {
+    const [px, py] = cell(p.x + 0.5, p.y + 0.5);
+    x.beginPath(); x.arc(px, py, c * r, 0, Math.PI * 2); x.fillStyle = color; x.fill();
+    x.lineWidth = Math.max(1, c * 0.08); x.strokeStyle = '#1d1d2e'; x.stroke();
+  };
+  if (open(L.exit)) {
+    const [px, py] = cell(L.exit.x + 0.5, L.exit.y + 0.5);
+    x.beginPath(); x.arc(px, py, c * 0.36, 0, Math.PI * 2); x.lineWidth = c * 0.14; x.strokeStyle = '#4cc9f0'; x.stroke();
+  }
+  for (const it of L.items || []) if (open(it)) dot(it, ITEM_TYPES[it.type]?.color || '#fff', 0.18);
+  for (const e of L.enemies || []) dot(e, L.skins?.enemies?.[e.type]?.color || ENEMY_TYPES[e.type]?.color || '#e76f51', 0.34);
+  dot(L.player, L.skins?.player?.color || PLAYER_COLOR, 0.38);
+}
+async function refreshCarousel() {
+  const items = [makeTestLevel(), ...await orderedLevels()];
+  const keep = Carousel.items[Carousel.i]?.id || localStorage.getItem('fbLevelSel');
+  Carousel.items = items;
+  Carousel.i = Math.max(0, items.findIndex(L => L.id === keep));
+  const track = $('#carTrack');
+  track.innerHTML = '<div class="carSizer"><i></i><b>&nbsp;</b></div>';
+  Carousel.slides = items.map((L, j) => {
+    const el = document.createElement('div');
+    el.className = 'slide';
+    const cv = document.createElement('canvas');
+    try { drawLevelPreview(cv, normalizeLevel(L)); } catch {}
+    const b = document.createElement('b'); b.textContent = L.name;
+    el.append(cv, b);
+    el.onclick = () => { if (Carousel.swiped) return; if (j === Carousel.i) playSelected(); else selectLevel(j); };
+    track.appendChild(el);
+    return el;
+  });
+  layoutCarousel();
+}
+function layoutCarousel() {
+  const { slides, i } = Carousel;
+  slides.forEach((el, j) => {
+    const k = j - i;
+    el.className = 'slide ' + (k === 0 ? 'cur' : k === -1 ? 'left' : k === 1 ? 'right' : 'off');
+    el.style.transform = `translateX(${Math.max(-2, Math.min(2, k)) * 92}%) scale(${k ? 0.82 : 1})`;
+    el.style.zIndex = 3 - Math.min(3, Math.abs(k));
+    el.setAttribute('aria-hidden', k !== 0);
+  });
+  $('#carPrev').disabled = i <= 0;
+  $('#carNext').disabled = i >= slides.length - 1;
+  const cur = Carousel.items[i];
+  if (cur) localStorage.setItem('fbLevelSel', cur.id);
+}
+function selectLevel(j) {
+  Carousel.i = Math.max(0, Math.min(Carousel.items.length - 1, j));
+  layoutCarousel();
+}
+const playSelected = () => { const L = Carousel.items[Carousel.i]; if (L) playLevelById(L.id); };
+$('#carPrev').onclick = () => selectLevel(Carousel.i - 1);
+$('#carNext').onclick = () => selectLevel(Carousel.i + 1);
+$('#btnPlay').onclick = playSelected;
+{ // Deslizar con el dedo o el ratón
+  const car = $('#carousel'); let x0 = null;
+  car.addEventListener('pointerdown', e => { x0 = e.clientX; Carousel.swiped = false; });
+  car.addEventListener('pointermove', e => {
+    if (x0 === null || Math.abs(e.clientX - x0) < 40) return;
+    Carousel.swiped = true;
+    selectLevel(Carousel.i + (e.clientX < x0 ? 1 : -1));
+    x0 = null;
+  });
+  addEventListener('pointerup', () => { x0 = null; setTimeout(() => { Carousel.swiped = false; }); });
+}
+addEventListener('keydown', e => {
+  if ($('#menu').classList.contains('hidden')) return;
+  if (e.key === 'ArrowLeft') selectLevel(Carousel.i - 1);
+  else if (e.key === 'ArrowRight') selectLevel(Carousel.i + 1);
+  else if (e.key === 'Enter' && !e.target.closest?.('button,a')) playSelected();
+});
+
+/* ---------- Configuración: niveles (exportar, editar, borrar) y grupos ---------- */
+let openGroup = null;   // grupo con la lista de niveles desplegada
+async function refreshConfig() {
+  await Promise.all([refreshLevelList(), refreshGroupList(), refreshPackButton()]);
+}
+$('#btnConfig').onclick = () => { setScreen('config'); refreshConfig(); };
+$('#btnConfigBack').onclick = () => showMenu();
+const rowButton = (row, icon, title, fn, cls = '') => {
+  const b = document.createElement('button'); b.innerHTML = ic(icon); b.className = cls; b.title = title; b.setAttribute('aria-label', title);
+  b.onclick = fn; row.appendChild(b); return b;
+};
 async function refreshLevelList() {
   const list = $('#levelList');
-  let levels = [];
-  try { levels = (await Store.listLevels()).sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
-  catch (e) { list.innerHTML = '<div class="empty">No se puede acceder al almacenamiento del navegador.</div>'; return; }
+  let levels;
+  try { levels = await orderedLevels(); await Store.listLevels(); }
+  catch { list.innerHTML = '<div class="empty">No se puede acceder al almacenamiento del navegador.</div>'; return; }
   const rows = [{ id: 'builtin-test', name: 'Nivel de prueba', builtin: true }, ...levels];
   const records = (await Store.getMeta('records').catch(() => null)) || {};
   list.innerHTML = '';
@@ -2461,17 +2668,71 @@ async function refreshLevelList() {
       + (records[L.id] ? ` · ${ic('trophy')} ${records[L.id].score}` : '');
     name.appendChild(sub);
     row.appendChild(name);
-    const btn = (icon, cls, title, fn) => { const b = document.createElement('button'); b.innerHTML = ic(icon); b.className = cls; b.title = title; b.onclick = fn; row.appendChild(b); };
-    btn('play', 'play', 'Jugar', () => playLevelById(L.id));
-    if (!L.builtin) btn('pencil', '', 'Editar', () => { location.href = 'editor.html?level=' + encodeURIComponent(L.id); });
-    btn('download', '', 'Exportar .zip', async () => { try { await exportLevelZip(L.builtin ? makeTestLevel() : L); } catch (e) { toast('Error al exportar: ' + e.message); } });
-    if (!L.builtin) btn('trash', '', 'Borrar', async () => {
+    if (!L.builtin) rowButton(row, 'pencil', 'Editar', () => { location.href = 'editor.html?level=' + encodeURIComponent(L.id); });
+    rowButton(row, 'download', 'Exportar .zip', async () => { try { await exportLevelZip(L.builtin ? makeTestLevel() : L); } catch (e) { toast('Error al exportar: ' + e.message); } });
+    if (!L.builtin) rowButton(row, 'trash', 'Borrar', async () => {
       if (!confirm(`¿Borrar "${L.name}"? No se puede deshacer.`)) return;
-      await Store.deleteLevel(L.id); refreshLevelList();
+      await Store.deleteLevel(L.id);
+      const Gs = await loadGroups(); Gs.groups.forEach(g => { g.levels = g.levels.filter(id => id !== L.id); }); await saveGroups(Gs);
+      refreshConfig();
     });
     list.appendChild(row);
   }
 }
+async function refreshGroupList() {
+  const list = $('#groupList');
+  const Gs = await loadGroups();
+  const levels = await orderedLevels();
+  const exists = new Set(levels.map(L => L.id));
+  list.innerHTML = Gs.groups.length ? '' : '<p class="hint">Agrupa niveles para jugarlos seguidos y compartirlos en un solo archivo (.niveles.zip).</p>';
+  const update = async fn => { const Gs2 = await loadGroups(); const g = Gs2.groups.find(x => x.id === fn.id); if (g) { fn.do(g, Gs2); await saveGroups(Gs2); } refreshGroupList(); };
+  for (const g of Gs.groups) {
+    const n = g.levels.filter(id => exists.has(id)).length;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.textContent = g.name;
+    const sub = document.createElement('small'); sub.textContent = n === 1 ? '1 nivel' : `${n} niveles`;
+    name.appendChild(sub); row.appendChild(name);
+    rowButton(row, 'cards', 'Elegir sus niveles', () => { openGroup = openGroup === g.id ? null : g.id; refreshGroupList(); }, openGroup === g.id ? 'play' : '');
+    rowButton(row, 'pencil', 'Renombrar', () => {
+      const nn = prompt('Nombre del grupo', g.name)?.trim();
+      if (nn) update({ id: g.id, do: x => { x.name = nn.slice(0, 60); } });
+    });
+    rowButton(row, 'download', 'Exportar el grupo (.niveles.zip)', async () => {
+      try { await exportGroupZip({ ...g, levels: g.levels.filter(id => exists.has(id)) }); } catch (e) { toast('Error al exportar: ' + e.message); }
+    });
+    rowButton(row, 'trash', 'Borrar el grupo (no borra sus niveles)', () => {
+      if (!confirm(`¿Borrar el grupo "${g.name}"? Sus niveles no se borran.`)) return;
+      update({ id: g.id, do: (x, Gs2) => { Gs2.groups.splice(Gs2.groups.indexOf(x), 1); } });
+    });
+    list.appendChild(row);
+    if (openGroup !== g.id) continue;
+    const box = document.createElement('div');
+    box.className = 'groupLevels';
+    if (!levels.length) box.innerHTML = '<p class="hint">Aún no tienes niveles propios: créalos con el editor o impórtalos.</p>';
+    for (const L of [...levels].sort((a, b) => a.name.localeCompare(b.name))) {   // orden fijo al marcar
+      const lab = document.createElement('label');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = g.levels.includes(L.id);
+      cb.onchange = () => update({ id: g.id, do: x => {
+        x.levels = x.levels.filter(id => id !== L.id);
+        if (cb.checked) x.levels.push(L.id);
+      } });
+      const t = document.createElement('span'); t.textContent = L.name;
+      lab.append(cb, t); box.appendChild(lab);
+    }
+    list.appendChild(box);
+  }
+}
+$('#btnNewGroup').onclick = async () => {
+  const name = prompt('Nombre del grupo nuevo', 'Mis niveles')?.trim();
+  if (!name) return;
+  const Gs = await loadGroups();
+  const g = { id: uid('group'), name: uniqueGroupName(Gs, name.slice(0, 60)), levels: [], created: Date.now() };
+  Gs.groups.push(g); await saveGroups(Gs);
+  openGroup = g.id;
+  refreshGroupList();
+};
 
 async function playLevelById(id) {
   Sfx.unlock();
@@ -2482,24 +2743,26 @@ async function playLevelById(id) {
   } catch (e) { toast('No se pudo cargar: ' + e.message); showMenu(); }
 }
 
-$('#btnPlayTest').onclick = () => playLevelById('builtin-test');
 $('#btnImport').onclick = () => $('#fileIn').click();
 $('#fileIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { const L = await importLevelFile(f); toast(`Importado: ${L.name}`); refreshLevelList(); }
-  catch (err) { toast('Error al importar: ' + err.message); }
+  try {
+    const { levels, group } = await importLevelsFile(f);
+    toast(group ? `Importado el grupo «${group.name}» (${levels.length} niveles)` : `Importado: ${levels[0].name}`);
+    if (group) openGroup = group.id;
+    refreshConfig();
+  } catch (err) { toast('Error al importar: ' + err.message); }
 };
 $('#btnPause').onclick = togglePause;
 $('#btnResume').onclick = togglePause;
 $('#btnRestart').onclick = () => currentLevel && startLevel(currentLevel);
 $('#btnRetry').onclick = () => currentLevel && startLevel(currentLevel);
-$('#btnExportCur').onclick = async () => { try { await exportLevelZip(currentLevel); } catch (e) { toast('Error al exportar: ' + e.message); } };
 $('#btnMenu').onclick = showMenu;
 $('#btnEditCur').onclick = () => { if (currentLevel) location.href = 'editor.html?level=' + encodeURIComponent(currentLevel.id); };
 function syncSoundButtons() {
-  for (const b of ['#btnSound', '#btnSound2']) $(b).innerHTML = Sfx.muted ? `${ic('mute')} Sonido: no` : `${ic('sound')} Sonido: sí`;
-  for (const b of ['#btnRandom', '#btnRandom2']) $(b).innerHTML = `${ic('dice')} Mejoras: ${randomUpgrades() ? 'aleatorias en cada partida' : 'las del nivel'}`;
+  for (const b of ['#btnSound']) $(b).innerHTML = Sfx.muted ? `${ic('mute')} Sonido: no` : `${ic('sound')} Sonido: sí`;
+  for (const b of ['#btnRandom']) $(b).innerHTML = `${ic('dice')} Mejoras: ${randomUpgrades() ? 'aleatorias en cada partida' : 'las del nivel'}`;
   for (const b of ['#btnFull', '#btnFull2']) {
     $(b).innerHTML = `${ic('fullscreen')} Pantalla completa: ${FullScreen.wanted() ? 'sí' : 'no'}`;
     $(b).classList.toggle('hidden', !FullScreen.can);
@@ -2557,16 +2820,15 @@ for (const b of ['#btnFull', '#btnFull2']) $(b).onclick = () => {
   if (on) FullScreen.enter(); else FullScreen.exit();
   syncSoundButtons();
 };
-for (const b of ['#btnSound', '#btnSound2']) $(b).onclick = () => {
+for (const b of ['#btnSound']) $(b).onclick = () => {
   Sfx.muted = !Sfx.muted;
   localStorage.setItem('fbMute', Sfx.muted ? '1' : '');
   syncSoundButtons();
   if (!Sfx.muted) { Sfx.unlock(); Sfx.coin(); }
 };
-for (const b of ['#btnRandom', '#btnRandom2']) $(b).onclick = () => {
+$('#btnRandom').onclick = () => {
   localStorage.setItem('fbRandomUps', randomUpgrades() ? '' : '1');
   syncSoundButtons();
-  if (G && G.state === 'paused') toast('Se aplicará al reiniciar el nivel');
 };
 syncSoundButtons();
 // Cómo jugar: objetos y enemigos sacados de los catálogos
