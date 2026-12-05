@@ -152,13 +152,18 @@ se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evit
   derecha (en reposo, apoyado en el suelo). Su cara también va al doble: se dibuja a 512 px y la imagen se amplía con
   interpolación de calidad y un leve desenfoque para que no se vea pixelada; la recortada va algo más alta.
 - Aguanta **20 bombazos**: le quita un punto cualquier llama en cualquiera de sus casillas, con 1,2 s de parpadeo
-  entre golpe y golpe. La vida que le queda sale en el marcador. Tocarle es morir.
+  entre golpe y golpe. La vida que le queda sale en el marcador. Tocarle es morir, pero solo cuenta su cuerpo: un
+  círculo de 0,8 casillas de radio en el centro de sus 4 casillas (se puede pasar rozando sus esquinas).
 - Va a la **mitad de la velocidad inicial del jugador** (1,7 con las reglas por defecto), salvo que el nivel le fije otra.
 - Si tiene al jugador a 8 casillas o menos, levanta el bastón y **lanza hasta 4 bombas** (del tamaño normal, llama de
   1 casilla) a casillas libres que están a 2 pasos de las suyas, las más cercanas al jugador: su explosión no le alcanza.
   Cuando han estallado todas, espera **10 s** para la siguiente oleada.
 - **Bombas de fogueo**: en un 35 % de las oleadas, una de sus bombas no explota y suelta una mejora (+1 bomba,
   +1 alcance, velocidad, escudo, patada o vida extra).
+- **Reloj de arena**: si quedan **30 s o menos**, en cada oleada una de sus bombas se convierte en un reloj de arena
+  que da **60 s más**. Al bajar de 30 s acorta la espera y lanza aunque el jugador esté lejos, para que dé tiempo a
+  cogerlo. Es un objeto especial (`SPECIAL_ITEMS`): solo aparece así, no está en el editor y los niveles no lo admiten.
+  Las bombas de fogueo y la del reloj no explotan nunca, ni aunque les llegue una llama.
 - Conoce todas las bombas (las suyas, también las que van por el aire, y las del jugador) y se aparta de sus
   explosiones con sus 4 casillas: sus propias bombas sí le harían daño, pero no se mete en ellas.
 

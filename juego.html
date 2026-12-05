@@ -412,6 +412,12 @@ const ITEM_TYPES = {
   life:   { name: 'Vida extra',        icon: 'heart', color: '#ef476f', points: 100, burns: false },
   key:    { name: 'Llave',             icon: 'key', color: '#ffbe0b', points: 200, burns: false },
 };
+/* Objetos especiales: no se ponen en el editor ni se aceptan en los niveles; solo aparecen durante la partida.
+   hourglass: el reloj de arena que suelta Maximus Influencer cuando quedan 30 s o menos (+60 s) */
+const SPECIAL_ITEMS = {
+  hourglass: { name: 'Reloj de arena', icon: 'hourglass', color: '#f4a261', points: 100, burns: false, seconds: 60 },
+};
+const itemType = t => ITEM_TYPES[t] || SPECIAL_ITEMS[t];
 /* Catálogo de enemigos. Cada nivel puede sobrescribir por tipo: skins.enemies[tipo] = {face, color, speed, hp, points} */
 const ENEMY_TYPES = {
   wander: { name: 'Opinólogo', icon: 'speech', desc: 'Deambula opinando sin saber',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
@@ -442,6 +448,7 @@ const ICONS = {
   bomb: `<circle cx="10.5" cy="14" r="7" fill="#2b2d42" ${ICON_S}/><circle cx="8" cy="11.5" r="1.8" fill="#fff" opacity=".45"/><rect x="13" y="5.6" width="4" height="3.4" rx="1" transform="rotate(40 15 7.3)" fill="#5c677d" ${ICON_S}/><path d="M16.8 5.2c1-1.9 3-2.4 4-1.4" fill="none" stroke="#c9a66b" stroke-width="1.6" stroke-linecap="round"/><circle cx="20.8" cy="3.6" r="1.7" fill="#ffd166"/>`,
   fire: `<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" fill="#ff6b35" ${ICON_S}/><path d="M12 12c1 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 3-5z" fill="#ffd166"/>`,
   heart: `<path d="M12 20.5S3 15 3 8.8A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 9 2.2C21 15 12 20.5 12 20.5z" fill="#ef476f" ${ICON_S}/><path d="M6.8 8.8a2.2 2.2 0 0 1 2-2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".75"/>`,
+  hourglass: `<path d="M6 3h12M6 21h12" fill="none" ${ICON_S}/><path d="M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5h9c0-4.5-4.5-5.5-4.5-8.5s4.5-4 4.5-8.5z" fill="#cfe8ff" ${ICON_S}/><path d="M9.6 7.5h4.8L12 11zM8.6 20.2c.6-2.4 2.6-3.6 3.4-4.2.8.6 2.8 1.8 3.4 4.2z" fill="#f4a261"/>`,
   clock: `<circle cx="12" cy="13" r="8" fill="#fff" ${ICON_S}/><path d="M12 9v4.2l3 1.8" fill="none" ${ICON_S}/><path d="M9.5 2.8h5M12 2.8V5" fill="none" ${ICON_S}/>`,
   star: `<path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffd166" ${ICON_S}/>`,
   monster: `<path d="M5 20.5V11a7 7 0 0 1 14 0v9.5l-2.3-1.8-2.4 1.8-2.3-1.8-2.3 1.8-2.4-1.8z" fill="#9d4edd" ${ICON_S}/><circle cx="9.3" cy="11" r="2" fill="#fff"/><circle cx="14.7" cy="11" r="2" fill="#fff"/><circle cx="9.8" cy="11.4" r=".9" fill="${ICON_O}"/><circle cx="15.2" cy="11.4" r=".9" fill="${ICON_O}"/>`,
@@ -1374,7 +1381,31 @@ async function buildLooks(L) {
     else if (type !== 'exit') looks[type] = defaultLook(type);
   }
   looks.exit ??= {};
+  looks.hourglass = { model: hourglassModel() };   // objeto especial: siempre el mismo
   return { looks, disp };
+}
+/* Reloj de arena (objeto especial): marco de madera, cristal y arena que brilla un poco. Mide ~0,8 de alto */
+let hourglassTpl = null;
+function hourglassModel() {
+  if (hourglassTpl) return hourglassTpl;
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: .6, flatShading: true });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8ff, roughness: .1, metalness: .1, transparent: true, opacity: .38, depthWrite: false });
+  const sand = new THREE.MeshStandardMaterial({ color: 0xf4a261, emissive: 0xf28c14, emissiveIntensity: .35, roughness: .8, flatShading: true });
+  const g = new THREE.Group(), add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = mat !== glass; g.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 10), wood, 0.025);
+  add(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 10), wood, 0.575);
+  for (let k = 0; k < 3; k++) {
+    const a = k * Math.PI * 2 / 3, m = add(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 5), wood, 0.3);
+    m.position.x = Math.cos(a) * 0.17; m.position.z = Math.sin(a) * 0.17;
+  }
+  // Cristal: dos bulbos unidos por el cuello (perfil de torno)
+  const prof = [[0.01, 0.05], [0.14, 0.08], [0.15, 0.17], [0.03, 0.29], [0.15, 0.41], [0.14, 0.5], [0.01, 0.55]].map(([r, y]) => new THREE.Vector2(r, y));
+  add(new THREE.LatheGeometry(prof, 14), glass, 0);
+  add(new THREE.ConeGeometry(0.11, 0.1, 12).rotateX(Math.PI), sand, 0.4);   // arriba, cayendo
+  add(new THREE.ConeGeometry(0.13, 0.11, 12), sand, 0.115);                 // abajo, montoncito
+  add(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 4), sand, 0.24);       // el chorrito
+  g.scale.setScalar(1.45);   // más grande que una ficha: que se vea bien
+  return hourglassTpl = g;
 }
 
 function makeItemMesh(type) {
@@ -2159,7 +2190,7 @@ function updatePlayer(dt) {
 }
 
 function collectItem(i, it) {
-  const P = G.player, R = G.rules, T = ITEM_TYPES[it.type];
+  const P = G.player, R = G.rules, T = itemType(it.type);
   switch (it.type) {
     case 'bomb': P.maxBombs = Math.min(R.maxBombs, P.maxBombs + 1); break;
     case 'fire': P.range = Math.min(R.maxRange, P.range + 1); break;
@@ -2169,6 +2200,7 @@ function collectItem(i, it) {
     case 'shield': P.shield = R.shieldTime; P.mesh.userData.parts.bubble.visible = true; break;
     case 'life': P.lives++; break;
     case 'key': G.hasKey = true; break;
+    case 'hourglass': G.time += T.seconds; toast(`${ic('hourglass')} ¡+${T.seconds} segundos!`, true); break;
   }
   G.score += T.points;
   removeItem(i);
@@ -2227,7 +2259,7 @@ function updateItems(dt) {
       }
     }
     // La llama destruye los power-ups al descubierto (con un margen tras destaparlos)
-    if (G.rules.itemsBurn && ITEM_TYPES[it.type].burns && it.revealT > 0.7 && G.flames.has(i)) {
+    if (G.rules.itemsBurn && itemType(it.type).burns && it.revealT > 0.7 && G.flames.has(i)) {
       removeItem(i);
       for (let n = 0; n < 4; n++) spawnDebris(it.x, it.y);
     }
@@ -2473,8 +2505,13 @@ function updateEnemy(e, dt) {
    alcanza. Cuando han estallado todas, espera 10 s para la siguiente oleada. A veces una de ellas es de fogueo:
    en vez de explotar, suelta una mejora. Las llamas (también las suyas) le quitan un punto de vida en cualquiera
    de sus casillas; tocarle es morir. */
+const BOSS_TOUCH = 0.8;
 const BOSS_WAVE_WAIT = 10, BOSS_THROW_TIME = 0.9, BOSS_FLIGHT = 0.55, BOSS_REACH = 8, BOSS_DUD_CHANCE = 0.35, BOSS_DUD_DELAY = 0.7;
 const BOSS_DUD_ITEMS = { bomb: 3, fire: 3, speed: 2, shield: 2, kick: 1, life: 1 };
+// Con 30 s o menos, en cada oleada una de sus bombas se convierte en un reloj de arena (+60 s). Para que dé tiempo,
+// al bajar de 30 s acorta la espera y lanza aunque el jugador esté lejos
+const BOSS_HOURGLASS_TIME = 30;
+const bossLowTime = () => G.rules.timeLimit > 0 && G.time <= BOSS_HOURGLASS_TIME;
 // Peligro de sus 4 casillas si se pone en (x, y): el mayor; Infinity si no cabe
 function bossDanger(e, x, y, physical = false) {
   let d = 0;
@@ -2549,7 +2586,8 @@ function tryBossWave(e) {
   const P = G.player;
   if (e.waveCd > 0 || e.wave.size || e.thrown || !P.alive || e.tx !== null) return false;
   const px = Math.round(P.x), py = Math.round(P.y);
-  if (bossDist(e.cx, e.cy, px, py) > BOSS_REACH || bossDanger(e, e.cx, e.cy) > 0) return false;
+  const low = bossLowTime();
+  if ((!low && bossDist(e.cx, e.cy, px, py) > BOSS_REACH) || bossDanger(e, e.cx, e.cy) > 0) return false;
   const cand = [];
   for (let y = e.cy - 2; y <= e.cy + 3; y++) for (let x = e.cx - 2; x <= e.cx + 3; x++) {
     if (bossDist(e.cx, e.cy, x, y) !== 2 || tileAt(x, y) !== FLOOR || G.bombAt[idx(x, y)]) continue;
@@ -2558,12 +2596,14 @@ function tryBossWave(e) {
   }
   if (!cand.length) { e.waveCd = 1; return false; }
   cand.sort((a, b) => a.d - b.d);
-  const picks = cand.slice(0, 4), dud = Math.random() < BOSS_DUD_CHANCE ? Math.floor(Math.random() * picks.length) : -1;
+  const picks = cand.slice(0, 4);
+  // Bomba especial de la oleada: reloj de arena si queda poco tiempo; si no, a veces una de fogueo con una mejora
+  const dud = low || Math.random() < BOSS_DUD_CHANCE ? Math.floor(Math.random() * picks.length) : -1;
   e.throwT = BOSS_THROW_TIME; e.idle = BOSS_THROW_TIME + 0.2;
   e.angle = Math.atan2(px - (e.x + e.off), py - (e.y + e.off));   // mira al jugador
   picks.forEach((t, k) => {
     const mesh = makeBombMesh(); mesh.visible = false; G.board.add(mesh);
-    G.thrown.push({ owner: e, x: t.x, y: t.y, dud: k === dud, t: -(0.3 + k * 0.1), mesh });
+    G.thrown.push({ owner: e, x: t.x, y: t.y, dud: k === dud && (low ? 'hourglass' : true), t: -(0.3 + k * 0.1), mesh });
     e.thrown++;
   });
   Sfx.kick();
@@ -2598,15 +2638,17 @@ function fizzle(b) {
   removeBomb(b);
   for (let n = 0; n < 5; n++) spawnDebris(b.x, b.y);
   const i = idx(b.x, b.y);
+  if (b.dud === 'hourglass' && G.items.has(i)) removeItem(i);   // el reloj no se pierde por caer sobre otra cosa
   if (!G.items.has(i) && G.grid[i] === FLOOR) {
     const total = Object.values(BOSS_DUD_ITEMS).reduce((a, w) => a + w, 0);
     let r = Math.random() * total, type = 'bomb';
     for (const [k, w] of Object.entries(BOSS_DUD_ITEMS)) if ((r -= w) < 0) { type = k; break; }
+    if (b.dud === 'hourglass') type = 'hourglass';
     const mesh = makeItemMesh(type);
     mesh.position.set(b.x, 0, b.y); mesh.scale.setScalar(0.01);
     G.board.add(mesh);
     G.items.set(i, { type, x: b.x, y: b.y, mesh, revealed: true, revealT: 0, locked: false });
-    popup(`${ic(ITEM_TYPES[type].icon)} ¡Fogueo! ${esc(ITEM_TYPES[type].name)}`);
+    popup(type === 'hourglass' ? `${ic('hourglass')} ¡Reloj de arena!` : `${ic(ITEM_TYPES[type].icon)} ¡Fogueo! ${esc(ITEM_TYPES[type].name)}`);
   }
   Sfx.reveal();
 }
@@ -2614,6 +2656,8 @@ function updateBoss(e, dt) {
   bossThinkDanger(e);
   if (e.hitT > 0) { e.hitT -= dt; e.mesh.visible = e.hitT <= 0 || Math.floor(e.hitT * 12) % 2 === 0; }
   if (!e.wave.size && !e.thrown) e.waveCd -= dt;
+  if (bossLowTime() && !e.lowTime) { e.lowTime = true; e.waveCd = Math.min(e.waveCd, 1.5); }   // ¡queda poco!
+  if (!bossLowTime()) e.lowTime = false;
   if (e.throwT > 0) e.throwT = Math.max(0, e.throwT - dt);
   let dist = e.speed * dt, moved = 0;
   if (e.idle > 0) { e.idle -= dt; dist = 0; }
@@ -2637,8 +2681,10 @@ function updateBoss(e, dt) {
   // Llamas en cualquiera de sus casillas
   if (e.hitT <= 0 && enemyCells(e).some(([x, y]) => G.flames.has(idx(x, y)))) hitEnemy(e);
   // Contacto con el jugador
-  const P = G.player, h = e.size / 2;
-  if (e.alive && P.alive && P.invuln <= 0 && P.shield <= 0 && Math.abs(P.x - (e.x + e.off)) < h + 0.12 && Math.abs(P.y - (e.y + e.off)) < h + 0.12) killPlayer();
+  // Contacto con el jugador: solo el cuerpo, un círculo de 0,8 casillas de radio en el centro de sus 4 casillas
+  // (antes, el cuadrado entero de 2×2 y un poco más). Se puede pasar rozando sus esquinas
+  const P = G.player;
+  if (e.alive && P.alive && P.invuln <= 0 && P.shield <= 0 && Math.hypot(P.x - (e.x + e.off), P.y - (e.y + e.off)) < BOSS_TOUCH) killPlayer();
 }
 
 function hitEnemy(e) {
@@ -2813,7 +2859,8 @@ function updateWorld(dt) {
     b.t -= dt;
     if (b.slide) slideBomb(b, dt);
     b.mesh.position.set(b.fx, 0, b.fy);
-    if (G.flames.has(idx(b.x, b.y)) || (b.t <= 0 && !b.dud)) {
+    // Las de fogueo (y la del reloj) no explotan nunca, ni por una llama: se apagan y sueltan su objeto
+    if (!b.dud && (G.flames.has(idx(b.x, b.y)) || b.t <= 0)) {
       b.fx = b.x; b.fy = b.y; b.slide = null;
       explode(b); continue;
     }
@@ -3674,8 +3721,9 @@ $('#btnHelpBack').onclick = () => setScreen('menu');
 {
   const DESC = { coin: 'Puntos', bomb: 'Una bomba más a la vez', fire: 'Explosiones más largas',
     speed: 'Corres más', kick: 'Empuja las bombas al andar contra ellas', pass: 'Atraviesas los bloques',
-    shield: 'Te protege un rato de llamas y enemigos', life: 'Una vida más', key: 'Abre la salida' };
-  for (const [k, T] of Object.entries(ITEM_TYPES)) {
+    shield: 'Te protege un rato de llamas y enemigos', life: 'Una vida más', key: 'Abre la salida',
+    hourglass: '60 segundos más. Solo lo suelta Maximus Influencer cuando quedan 30 s o menos' };
+  for (const [k, T] of Object.entries({ ...ITEM_TYPES, ...SPECIAL_ITEMS })) {
     const d = document.createElement('div'); d.innerHTML = `${ic(T.icon)} <b>${esc(T.name)}</b>: ${DESC[k] || ''}`; $('#helpItems').appendChild(d);
   }
   for (const [k, T] of Object.entries(ENEMY_TYPES)) {
