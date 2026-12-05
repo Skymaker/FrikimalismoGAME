@@ -895,13 +895,7 @@ function makeFace(img, color, kind, style) {
 GEO.tokenFront = new THREE.CircleGeometry(0.27, 28).translate(0, 0, 0.035);
 GEO.tokenBack = new THREE.CircleGeometry(0.27, 28).rotateY(Math.PI).translate(0, 0, -0.035);
 GEO.tokenRim = new THREE.CylinderGeometry(0.27, 0.27, 0.07, 28, 1, true).rotateX(Math.PI / 2);
-GEO.exitFrame = new RoundedBoxGeometry(0.94, 0.08, 0.94, 2, 0.03);
-GEO.exitPanel = new THREE.PlaneGeometry(0.74, 0.74).rotateX(-Math.PI / 2);
-GEO.beam = new THREE.CylinderGeometry(0.34, 0.4, 1.6, 20, 1, true).translate(0, 0.8, 0);
 GEO.bubble = new THREE.IcosahedronGeometry(0.5, 2);
-MAT.exitFrame = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: .4, metalness: .4, flatShading: true });
-MAT.beam = new THREE.MeshBasicMaterial({ color: 0x7cffb2, transparent: true, opacity: .3, depthWrite: false,
-  side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
 MAT.bubble = new THREE.MeshStandardMaterial({ color: 0x48cae4, transparent: true, opacity: .28, depthWrite: false,
   roughness: .1, metalness: .2, emissive: 0x0077b6, emissiveIntensity: .4 });
 
@@ -938,7 +932,7 @@ async function buildLooks(L) {
     const id = L.skins.items[type];
     const a = id ? await Store.getAsset(id).catch(() => null) : null;
     if (a?.kind === 'glb') {
-      const model = await loadModel(a.blob, type === 'exit' ? 0.8 : 0.62).catch(e => { console.warn('GLB no válido', id, e); return null; });
+      const model = await loadModel(a.blob, type === 'exit' ? 1 : 0.62).catch(e => { console.warn('GLB no válido', id, e); return null; });
       if (model) { looks[type] = { model }; disp.push(modelDisposer(model)); continue; }
     }
     if (a?.kind === 'image') {
@@ -989,46 +983,81 @@ function setGhost(obj, on) {
   });
 }
 
-function drawClosedExit(x) {
-  x.fillStyle = '#5a1e2e'; x.fillRect(0, 0, 128, 128);
-  x.fillStyle = '#7d2c40'; for (let i = 0; i < 4; i++) x.fillRect(i * 32 + 6, 0, 20, 128);
-  const im = iconImg('lock');
-  if (im?.naturalWidth) x.drawImage(im, 34, 32, 60, 60);
+/* ---------- Salida: Stargate (modelos/salida.glb) ----------
+   Pieza 'remolino': círculo de radio 1 en su plano XY local; el juego dibuja encima un remolino de olas azules
+   que sale del centro al abrirse. Material 'luz': las luces de los chevrones, apagadas mientras está cerrada.
+   La salida gira despacio sobre sí misma. */
+const SWIRL_VERT = `varying vec2 vP;
+void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const SWIRL_FRAG = `varying vec2 vP;
+uniform float uTime, uOpen;
+uniform sampler2D uMap;
+uniform float uUseMap;
+void main() {
+  float r = length(vP);
+  if (r > 1.0) discard;
+  float a = atan(vP.y, vP.x), t = uTime;
+  float tw = a + t * 0.9 + (1.0 - r) * 5.0;              // espiral: gira más cuanto más al centro
+  float w1 = sin(tw * 5.0 + r * 14.0 - t * 2.0);        // crestas en espiral
+  float w2 = sin(r * 26.0 + t * 5.0 + sin(a * 3.0 + t) * 1.2); // anillos que van hacia dentro
+  float w3 = sin(tw * 9.0 - r * 8.0 + t * 1.3);
+  float waves = w1 * 0.5 + w2 * 0.3 + w3 * 0.2;
+  vec3 col = mix(vec3(0.02, 0.10, 0.35), vec3(0.05, 0.35, 0.85), waves * 0.5 + 0.5);
+  col = mix(col, vec3(0.55, 0.88, 1.0), smoothstep(0.45, 0.95, waves) * 0.8);
+  col += vec3(0.25, 0.55, 1.0) * pow(1.0 - r, 3.0) * 0.9;
+  col += vec3(0.3, 0.7, 1.0) * smoothstep(0.82, 1.0, r) * 0.6;
+  if (uUseMap > 0.5) {                                   // imagen propia del nivel, girando como el agua
+    vec2 q = vec2(cos(-t * 0.6) * vP.x - sin(-t * 0.6) * vP.y, sin(-t * 0.6) * vP.x + cos(-t * 0.6) * vP.y);
+    col = mix(texture2D(uMap, q * 0.5 + 0.5).rgb, col, 0.25);
+  }
+  float edge = uOpen * 1.05;
+  gl_FragColor = vec4(col, smoothstep(edge, edge - 0.08, r));
+}`;
+function makeSwirlMaterial(tex) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
+    uniforms: { uTime: { value: 0 }, uOpen: { value: 0 }, uMap: { value: tex || null }, uUseMap: { value: tex ? 1 : 0 } },
+    vertexShader: SWIRL_VERT, fragmentShader: SWIRL_FRAG,
+  });
 }
-const EXIT_TEX = {
-  closed: canvasTex(128, 128, drawClosedExit),
-  open: canvasTex(128, 128, (x) => {
-    const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
-    g.addColorStop(0, '#eafff2'); g.addColorStop(.35, '#3ddc97'); g.addColorStop(1, '#0b3d2e');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 5; x.lineCap = 'round';
-    for (let arm = 0; arm < 3; arm++) {
-      x.beginPath();
-      for (let t = 0; t < 1; t += 0.02) {
-        const a = arm * 2.094 + t * 5, r = 6 + t * 54;
-        x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
-      }
-      x.stroke();
-    }
-  }),
-};
 
-iconsReady.then(() => { drawClosedExit(EXIT_TEX.closed.image.getContext('2d')); EXIT_TEX.closed.needsUpdate = true; });
+// De pie entre dos muros: con muros a izquierda y derecha va de lado a lado; con muros arriba y abajo, a 45°
+// (de canto no se vería); con uno o ninguno, de frente. Luego gira despacio.
+function exitYaw(x, y) {
+  if (tileAt(x - 1, y) === WALL && tileAt(x + 1, y) === WALL) return 0;
+  if (tileAt(x, y - 1) === WALL && tileAt(x, y + 1) === WALL) return Math.PI / 4;
+  return 0;
+}
 
 function makeExitMesh(look) {
-  // Marco y panel de modelos/salida.glb: el panel ('panel') muestra cerrada/abierta y gira al abrirse
-  const g = MODELS.salida.clone(true);
-  // Con imagen propia, "cerrada" = imagen oscurecida
-  const panelMat = new THREE.MeshBasicMaterial({ map: look.tex || EXIT_TEX.closed, color: look.tex ? 0x555555 : 0xffffff });
-  let panel = findPart(g, 'panel');
-  if (panel?.isMesh) panel.material = panelMat;
-  else { panel = new THREE.Mesh(GEO.exitPanel, panelMat); panel.position.y = 0.085; g.add(panel); }
-  const beam = new THREE.Mesh(GEO.beam, MAT.beam);
-  beam.visible = false;
-  g.add(beam);
-  if (look.model) { const m = look.model.clone(true); m.position.y = 0.08; g.add(m); g.userData.model = m; }
-  g.userData = { ...g.userData, panel, panelMat, beam, custom: !!look.tex };
+  const g = new THREE.Group();
+  // Un .glb propio del nivel sustituye al Stargate; con imagen propia, la imagen gira dentro del anillo
+  const model = look.model ? look.model.clone(true) : MODELS.salida.clone(true);
+  g.add(model);
+  const swirl = makeSwirlMaterial(look.tex);
+  const disc = findPart(model, 'remolino');
+  if (disc) disc.traverse(o => { if (o.isMesh) { o.material = swirl; o.castShadow = o.receiveShadow = false; o.renderOrder = 1; } });
+  const luzSrc = findMaterial(model, 'luz');
+  const luz = luzSrc?.clone();
+  if (luz) model.traverse(o => { if (o.isMesh) o.material = [].concat(o.material).length > 1
+    ? o.material.map(m => m === luzSrc ? luz : m) : (o.material === luzSrc ? luz : o.material); });
+  g.userData = { model, disc, swirl, luz, openT: 0 };
+  setExitOpen(g, false);
   return g;
+}
+function setExitOpen(g, open) {
+  const u = g.userData;
+  u.open = open;
+  if (u.luz) u.luz.emissiveIntensity = open ? 1.6 : 0.12;
+}
+function updateExitMesh(g, dt) {
+  const u = g.userData;
+  u.model.rotation.y += dt * 0.5;                 // giro lento: media vuelta cada ~6 s
+  u.swirl.uniforms.uTime.value += dt;
+  u.openT = Math.min(1, Math.max(0, u.openT + (u.open ? 1 : -1) * dt * 1.4));
+  const k = u.openT < 1 ? 1 - Math.pow(1 - u.openT, 3) * Math.cos(u.openT * 6) : 1; // sale del centro con rebote
+  u.swirl.uniforms.uOpen.value = Math.max(0, k);
+  if (u.disc) u.disc.visible = u.openT > 0.001;
 }
 
 /* =====================================================================
@@ -1172,11 +1201,13 @@ async function startLevel(raw, opts = {}) {
   if (L.exit) {
     const mesh = makeExitMesh(G.looks.exit);
     mesh.position.set(L.exit.x, 0, L.exit.y);
+    mesh.userData.model.rotation.y = exitYaw(L.exit.x, L.exit.y);
     const revealed = G.grid[idx(L.exit.x, L.exit.y)] !== CRATE;
     mesh.visible = revealed || preview;
     if (preview && !revealed) mesh.position.y = 0.8;
     board.add(mesh);
-    G.disposables.push(mesh.userData.panelMat);
+    G.disposables.push(mesh.userData.swirl);
+    if (mesh.userData.luz) G.disposables.push(mesh.userData.luz);
     G.exit = { ...L.exit, mesh, revealed, open: false };
   }
 
@@ -1294,12 +1325,13 @@ const PROC_MODELS = (() => {
   const group = (name, ...kids) => { const g = new THREE.Group(); g.name = name; g.add(...kids); return g; };
   const named = (mat, name) => (mat.name = name, mat);
   named(MAT.wall, 'muro'); named(MAT.bomb, 'bomba'); named(MAT.fuse, 'mecha'); named(MAT.spark, 'chispa');
-  named(MAT.flameOuter, 'llama'); named(MAT.flameInner, 'nucleo'); named(MAT.exitFrame, 'marco');
+  named(MAT.flameOuter, 'llama'); named(MAT.flameInner, 'nucleo');
   named(MAT.dark, 'oscuro'); named(MAT.cape, 'capa'); named(MAT.mic, 'microfono');
   const crate = new THREE.MeshStandardMaterial({ name: 'bloque', map: crateDefaultTex, roughness: .8 });
   const token = new THREE.MeshStandardMaterial({ name: 'cara', color: 0xffffff, roughness: .45 });
   const rim = new THREE.MeshStandardMaterial({ name: 'borde', color: 0xffd166, roughness: .35, metalness: .35 });
-  const panel = new THREE.MeshBasicMaterial({ name: 'panel', color: 0x5a1e2e });
+  const gate = new THREE.MeshStandardMaterial({ name: 'salida', color: 0x4d4d52, roughness: .55, metalness: .3, flatShading: true });
+  const luz = new THREE.MeshStandardMaterial({ name: 'luz', color: 0xff7a0d, emissive: 0xff6a08, roughness: .4 });
   const skin = new THREE.MeshStandardMaterial({ name: 'piel', color: 0xffffff, flatShading: true, roughness: .55 });
   return {
     muro: () => group('muro', mesh('muro_cubo', GEO.wall, MAT.wall, { pos: [0, 0.45, 0] })),
@@ -1315,9 +1347,19 @@ const PROC_MODELS = (() => {
     },
     objeto: () => group('objeto',
       mesh('cara_delante', GEO.tokenFront, token), mesh('cara_detras', GEO.tokenBack, token), mesh('canto', GEO.tokenRim, rim)),
-    salida: () => group('salida',
-      mesh('marco_salida', GEO.exitFrame, MAT.exitFrame, { pos: [0, 0.04, 0] }),
-      mesh('panel', GEO.exitPanel, panel, { pos: [0, 0.085, 0] })),
+    salida: () => {
+      // Stargate sencillo (por si no se puede cargar modelos/salida.glb)
+      const ring = mesh('anillo', new THREE.TorusGeometry(0.42, 0.045, 6, 36), gate, { pos: [0, 0.505, 0] });
+      const lights = [];
+      for (let k = 0; k < 9; k++) {
+        const a = Math.PI / 2 + k * 2 * Math.PI / 9;
+        lights.push(mesh('luz', new THREE.BoxGeometry(0.07, 0.06, 0.13), luz,
+          { pos: [Math.cos(a) * 0.47, 0.505 + Math.sin(a) * 0.47, 0], rot: [0, 0, a - Math.PI / 2] }));
+      }
+      const base = mesh('pedestal', new THREE.BoxGeometry(0.48, 0.04, 0.22), gate, { pos: [0, 0.02, 0] });
+      const disc = mesh('remolino', new THREE.CircleGeometry(1, 32), gate, { pos: [0, 0.505, 0], scale: 0.345 });
+      return group('salida', ring, base, disc, ...lights);
+    },
     personaje: () => {
       const body = mesh('cuerpo', GEO.body, skin, { pos: [0, 0.5, 0] });
       const armR = mesh('brazoD', GEO.arm, skin, { pos: [0.26, 0.64, 0], rot: [0, 0, 0.25] });
@@ -1637,13 +1679,8 @@ function updateItems(dt) {
       for (let n = 0; n < 4; n++) spawnDebris(it.x, it.y);
     }
   }
-  // Salida
-  const E = G.exit;
-  if (E?.revealed && E.open) {
-    const u = E.mesh.userData;
-    u.panel.rotation.y -= dt * 2.5;
-    MAT.beam.opacity = 0.22 + Math.sin(t * 4) * 0.08;
-  }
+  // Salida: gira despacio y el remolino se mueve
+  if (G.exit) updateExitMesh(G.exit.mesh, dt);
 }
 
 /* ---------- Objetivo del nivel ---------- */
@@ -1655,11 +1692,7 @@ function updateGoal(init = false) {
   if (E && mode !== 'enemies') {
     if (done !== E.open) {
       E.open = done;
-      const u = E.mesh.userData;
-      u.beam.visible = done;
-      if (u.custom) u.panelMat.color.set(done ? 0xffffff : 0x555555);
-      else u.panelMat.map = done ? EXIT_TEX.open : EXIT_TEX.closed;
-      u.panelMat.needsUpdate = true;
+      setExitOpen(E.mesh, done);
       if (done && !init) { Sfx.reveal(); toast(E.revealed ? `¡La salida está abierta! ${ic('door')}` : '¡La salida se ha abierto! Búscala…', true); }
     }
     const P = G.player;

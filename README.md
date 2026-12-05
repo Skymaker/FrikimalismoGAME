@@ -47,6 +47,13 @@ Todas las fases están hechas:
 Solo en móviles Android compatibles (Chrome con ARCore), con WebXR: el tablero se coloca sobre el suelo o una mesa.
 En el resto de dispositivos (iPhone incluido) el botón de AR no aparece y se juega en 3D normal.
 
+## Salida
+
+La salida es un anillo tipo Stargate (`modelos/salida.glb`, modelo propio de 19 KB). Gira despacio sobre sí misma; si está
+entre dos muros arriba y abajo empieza girada 45°. Cerrada, el anillo está vacío y las luces apagadas; al abrirse, sale del
+centro un remolino de olas azules. Con una imagen propia del nivel, la imagen gira dentro del anillo; un `.glb` propio
+sustituye al anillo.
+
 ## Enemigos
 
 Los enemigos no saben dónde están las bombas: solo se apartan de las que ven. Ven una bomba si está en su campo de visión

@@ -13,7 +13,7 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 | `muro.glb`       | Muro fijo                                                     |
 | `bloque.glb`     | Bloque que se rompe                                           |
 | `objeto.glb`     | Ficha de los objetos (monedas, mejoras, llave…)               |
-| `salida.glb`     | Puerta de salida (marco y panel)                              |
+| `salida.glb`     | Salida: anillo tipo Stargate con chevrones (19 KB, sin texturas) |
 
 ## Reglas generales
 
@@ -53,10 +53,15 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 - Material `cara`: el juego pone el dibujo de cada objeto. Material `borde`: se pinta del color de cada objeto.
 
 ### salida.glb
-- Pieza `panel`: muestra la puerta cerrada o abierta (gira cuando se abre). El resto (`marco_salida`) es decorado.
+- De pie, mirando a +Z, con el centro del anillo a media altura (mide 1 casilla de ancho). El juego la hace girar despacio.
+- Pieza `remolino`: círculo de **radio 1** en su plano XY local (en Blender, el plano XZ), escalado al hueco del anillo.
+  El juego dibuja encima el remolino de olas azules, que aparece al abrirse la salida.
+- Material `luz`: las luces de los chevrones; el juego las deja casi apagadas mientras la salida está cerrada.
+- Para que pese poco no lleva texturas ni normales (el juego la ilumina en facetado) y usa colores lisos:
+  materiales `salida`, `glifo`, `pista` y `pedestal`.
 
 ## Lo que no está aquí
 
-El suelo y la base (dependen del tamaño de cada nivel), las caras, la burbuja del escudo, el rayo de la salida
+El suelo y la base (dependen del tamaño de cada nivel), las caras, la burbuja del escudo, el remolino de la salida
 y las partículas se generan con código en `juego.html`.
 Los objetos y la salida de un nivel concreto se pueden cambiar además desde el editor (Aspecto → modelo `.glb`).
