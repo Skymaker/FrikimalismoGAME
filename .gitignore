@@ -5,3 +5,6 @@
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Ejemplos y pruebas locales (no se suben a GitHub)
+ejemplos/
