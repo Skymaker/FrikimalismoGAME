@@ -120,6 +120,14 @@
   .carNav.prev{left:8px} .carNav.next{right:8px}
   .carNav:disabled{opacity:0;pointer-events:none}
   .card .hint{font-size:13px;opacity:.65;margin:2px 0 6px;text-align:left}
+  .row button.switch{width:50px;background:#59607e;position:relative;flex:none}
+  .row button.switch::after{content:'';position:absolute;top:10px;left:7px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+  .row button.switch.on{background:#06d6a0}
+  .row button.switch.on::after{left:23px}
+  .row.off > span{opacity:.45}
+  .groupLevels .lv{display:flex;gap:8px;align-items:center;padding:5px 0}
+  .groupLevels .lv span{flex:1}
+  .groupLevels .lv small{opacity:.65;font-size:12px}
   .groupLevels{background:rgba(0,0,0,.18);border-radius:12px;padding:6px 10px;margin:-2px 0 8px}
   .groupLevels label{display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer}
   .groupLevels input{width:20px;height:20px;accent-color:var(--accent)}
@@ -232,7 +240,8 @@
       <a class="btn sec" href="editor.html" style="text-decoration:none"><i data-ic="tools"></i> Editor</a>
     </div>
     <p class="hint">Importar admite un nivel (.zip o .json) o un paquete de niveles (.niveles.zip), que se añade como grupo.</p>
-    <h2>Grupos de niveles</h2>
+    <h2>Paquetes de niveles</h2>
+    <p class="hint">Los paquetes desactivados no salen en el carrusel del menú.</p>
     <div class="list" id="groupList"></div>
     <button class="btn sec" id="btnNewGroup"><i data-ic="plus"></i> Nuevo grupo</button>
     <button class="btn" id="btnConfigBack" style="margin-top:14px">Volver</button>
@@ -284,6 +293,7 @@
     <p id="overText"></p>
     <div class="stats" id="overStats"></div>
     <div class="record" id="overRecord"></div>
+    <button class="btn hidden" id="btnNext"><i data-ic="play"></i> Siguiente nivel</button>
     <button class="btn" id="btnRetry">Reintentar</button>
     <button class="btn sec" id="btnMenu2">Menú principal</button>
   </div>
@@ -626,6 +636,7 @@ async function readLevelFromZip(zip, dir = '') {
   const lj = zip.file(dir + 'level.json');
   if (!lj) throw new Error('El .zip no contiene level.json');
   const L = normalizeLevel(JSON.parse(await lj.async('string')));
+  if (String(L.id).startsWith('builtin-')) L.id = uid('level');
   const mf = zip.file(dir + 'assets.json');
   const manifest = mf ? JSON.parse(await mf.async('string')) : [];
   for (const m of manifest) {
@@ -645,13 +656,14 @@ async function exportLevelZip(L) {
   downloadBlob(await zip.generateAsync({ type: 'blob' }), slug(L.name) + '.frikibomber.zip');
 }
 
-/* ---------- Grupos de niveles: meta 'levelGroups' = {groups: [{id, name, levels: [ids], created}]} ----------
+/* ---------- Grupos de niveles: meta 'levelGroups' = {groups: [{id, name, levels: [ids], created, off}], builtinOff} ----------
    Un nivel puede estar en varios grupos. El nivel de prueba integrado no entra en grupos.
+   off: grupo desactivado (sus niveles no salen en el carrusel) · builtinOff: paquete incluido desactivado.
    Paquete <nombre>.niveles.zip: grupo.json {tipo:'paquete-niveles', version:1, nombre, niveles:[{carpeta, nombre}]}
    y cada nivel en su carpeta niveles/NN-nombre/ (con su level.json, assets.json y assets/). */
 async function loadGroups() {
   const v = await Store.getMeta('levelGroups').catch(() => null);
-  return { groups: Array.isArray(v?.groups) ? v.groups : [] };
+  return { groups: Array.isArray(v?.groups) ? v.groups : [], builtinOff: !!v?.builtinOff };
 }
 const saveGroups = Gs => Store.setMeta('levelGroups', Gs);
 function uniqueGroupName(Gs, name) {
@@ -660,11 +672,11 @@ function uniqueGroupName(Gs, name) {
   while (taken.has(n)) n = `${name} (${k++})`;
   return n;
 }
-async function exportGroupZip(group) {
+async function exportGroupZip(group, getLevel = id => Store.getLevel(id)) {
   const JSZip = await loadJSZip();
   const zip = new JSZip(), niveles = [];
   for (const id of group.levels) {
-    const L = await Store.getLevel(id);
+    const L = await getLevel(id);
     if (!L) continue;
     const carpeta = `niveles/${String(niveles.length + 1).padStart(2, '0')}-${slug(L.name)}/`;
     await addLevelToZip(zip, L, carpeta);
@@ -680,6 +692,7 @@ async function exportGroupZip(group) {
 async function importLevelsFile(file) {
   if (/\.json$/i.test(file.name) || file.type === 'application/json') {
     const L = normalizeLevel(JSON.parse(await file.text()));
+    if (String(L.id).startsWith('builtin-')) L.id = uid('level');
     await Store.putLevel(L);
     return { levels: [L], group: null };
   }
@@ -787,6 +800,258 @@ function makeTestLevel() {
     id: 'builtin-test', name: 'Nivel de prueba', tiles, player: { x: 1, y: 1 }, enemies,
     items, exit: { x: 12, y: 9 }, rules: {}, skins: {}
   });
+}
+
+/* ---------- Paquete incluido «Temporada 1»: diez niveles de dificultad creciente, de 20 a 70 (levelDifficulty) ----------
+   Se puede desactivar en Configuración (meta 'levelGroups'.builtinOff). No se edita: se exporta como paquete. */
+const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
+  { id: 'builtin-fb01', name: 'Primeros pasos', rules: {timeLimit:230,lives:5,victory:'enemies-exit'}, skins: {},
+    player: {x:1,y:1}, exit: {x:8,y:9},
+    tiles: [
+      '#############',
+      '#..B.B.B...B#',
+      '#.#.#B#B#.#.#',
+      '#BB.B...B.BB#',
+      '#B#B#B#B#B#.#',
+      '#BB.BB.BB.B.#',
+      '#B#.#B#B#.#.#',
+      '#B.B.....B.B#',
+      '#B#B#B#B#B#.#',
+      '#...BBBBB...#',
+      '#############',
+    ],
+    enemies: [{type:'wander',x:11,y:5},{type:'wander',x:3,y:9},{type:'wander',x:11,y:9}],
+    items: [{type:'bomb',x:5,y:2},{type:'bomb',x:8,y:3},{type:'bomb',x:5,y:5},{type:'fire',x:4,y:9},{type:'fire',x:5,y:4},{type:'fire',x:1,y:4},{type:'speed',x:7,y:6},{type:'kick',x:11,y:1},{type:'life',x:3,y:7},{type:'coin',x:5,y:6},{type:'coin',x:10,y:5},{type:'coin',x:2,y:5},{type:'coin',x:9,y:8},{type:'coin',x:3,y:4},{type:'coin',x:3,y:5},{type:'coin',x:9,y:5}] },
+  { id: 'builtin-fb02', name: 'Opiniones en cadena', rules: {timeLimit:240,lives:5,victory:'enemies-exit'}, skins: {},
+    player: {x:1,y:1}, exit: {x:8,y:7},
+    tiles: [
+      '#############',
+      '#..BBBBBBB.B#',
+      '#.#B#B#B#B#B#',
+      '#BB...B...BB#',
+      '#.#B..BB.B#.#',
+      '#.BBB...BBB.#',
+      '#.#...B...#.#',
+      '#.B.BBBBB.B.#',
+      '#.#.#.#.#.#.#',
+      '#..BB...BB..#',
+      '#############',
+    ],
+    enemies: [{type:'wander',x:5,y:5},{type:'wander',x:7,y:5},{type:'wander',x:1,y:9},{type:'wander',x:11,y:9}],
+    items: [{type:'bomb',x:1,y:3},{type:'bomb',x:7,y:4},{type:'bomb',x:7,y:7},{type:'fire',x:4,y:9},{type:'fire',x:9,y:5},{type:'fire',x:3,y:4},{type:'speed',x:5,y:2},{type:'shield',x:11,y:2},{type:'coin',x:5,y:7},{type:'coin',x:10,y:3},{type:'coin',x:6,y:7},{type:'coin',x:2,y:3},{type:'coin',x:10,y:7},{type:'coin',x:3,y:5},{type:'coin',x:3,y:7},{type:'coin',x:9,y:7}] },
+  { id: 'builtin-fb03', name: 'Hilo infinito', rules: {timeLimit:240,lives:4}, skins: {},
+    player: {x:1,y:1}, exit: {x:8,y:7},
+    tiles: [
+      '###############',
+      '#..B.B.B.B.B..#',
+      '#.#B#B#.#B#B#B#',
+      '#B.BB.B.B.BB.B#',
+      '#.###B###B###.#',
+      '#B.B.B...B.B.B#',
+      '#B#B#B#.#B#B#B#',
+      '#....BBBBB....#',
+      '#.###.###.###.#',
+      '#BBB..B.B..B..#',
+      '###############',
+    ],
+    enemies: [{type:'wander',x:5,y:9},{type:'wander',x:9,y:9},{type:'wander',x:7,y:5},{type:'chaser',x:13,y:9}],
+    items: [{type:'key',x:13,y:5},{type:'bomb',x:3,y:5},{type:'bomb',x:9,y:5},{type:'bomb',x:1,y:9},{type:'fire',x:9,y:4},{type:'fire',x:2,y:9},{type:'fire',x:6,y:9},{type:'speed',x:11,y:1},{type:'kick',x:5,y:5},{type:'coin',x:7,y:7},{type:'coin',x:5,y:4},{type:'coin',x:13,y:2},{type:'coin',x:13,y:6},{type:'coin',x:4,y:3},{type:'coin',x:11,y:6}] },
+  { id: 'builtin-fb04', name: 'Estreno exclusivo', rules: {timeLimit:210,lives:4}, skins: {},
+    player: {x:1,y:1}, exit: {x:13,y:11},
+    tiles: [
+      '###############',
+      '#..BBB...BBB..#',
+      '#.#B#B#.#B#B#B#',
+      '#B.BB.....BB.B#',
+      '#.#.#B#B#B#.#.#',
+      '#.BBB..B..BBB.#',
+      '#.#B#B#.#B#B#.#',
+      '#B..B.....B..B#',
+      '#B#.#.#.#.#.#B#',
+      '#.BB.......BB.#',
+      '#.#B#.#.#.#B#B#',
+      '#..B.......BBB#',
+      '###############',
+    ],
+    enemies: [{type:'wander',x:13,y:1},{type:'wander',x:7,y:7},{type:'wander',x:1,y:11},{type:'chaser',x:5,y:11},{type:'chaser',x:9,y:11}],
+    items: [{type:'key',x:10,y:5},{type:'bomb',x:5,y:1},{type:'bomb',x:3,y:6},{type:'bomb',x:3,y:2},{type:'fire',x:10,y:1},{type:'fire',x:3,y:5},{type:'fire',x:11,y:3},{type:'speed',x:2,y:9},{type:'shield',x:9,y:1},{type:'coin',x:4,y:1},{type:'coin',x:12,y:11},{type:'coin',x:12,y:5},{type:'coin',x:13,y:3},{type:'coin',x:2,y:5},{type:'coin',x:11,y:6},{type:'coin',x:7,y:1},{type:'coin',x:7,y:1}] },
+  { id: 'builtin-fb05', name: 'Trending topic', rules: {timeLimit:220,lives:3}, skins: {},
+    player: {x:1,y:1}, exit: {x:13,y:7},
+    tiles: [
+      '###############',
+      '#..BB.BBB.BB..#',
+      '#.#B#.#B#.#B#B#',
+      '#B..BB.B.BB..B#',
+      '#.#B#B#.#B#B#.#',
+      '#BBB.BB#BB.BBB#',
+      '#B#.#B#.#B#.#B#',
+      '#B..B........B#',
+      '#B#.#.#B#.#.#B#',
+      '#B.BB..#..BB.B#',
+      '#.#B#.#B#.#B#B#',
+      '#..BBBBBBBBB..#',
+      '###############',
+    ],
+    enemies: [{type:'wander',x:13,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:5,y:7},{type:'chaser',x:9,y:7},{type:'bomber',x:13,y:11}],
+    items: [{type:'key',x:8,y:5},{type:'bomb',x:6,y:11},{type:'bomb',x:3,y:2},{type:'fire',x:11,y:1},{type:'fire',x:8,y:1},{type:'speed',x:3,y:10},{type:'pass',x:3,y:11},{type:'life',x:1,y:7},{type:'coin',x:4,y:9},{type:'coin',x:13,y:2},{type:'coin',x:5,y:3},{type:'coin',x:11,y:5},{type:'coin',x:13,y:9},{type:'coin',x:9,y:11},{type:'coin',x:13,y:5}] },
+  { id: 'builtin-fb06', name: 'Zona de spoilers', rules: {timeLimit:210,lives:3}, skins: {},
+    player: {x:1,y:1}, exit: {x:11,y:9},
+    tiles: [
+      '#################',
+      '#..BBBB..BBBB...#',
+      '#.#.#B#.#.#B#.#.#',
+      '#B.B..BBBBB..B.B#',
+      '#.#B#.#.#.#.#B#.#',
+      '#.BB.........BB.#',
+      '#.#.#.....B.#.#.#',
+      '#B..BBB.B.BBB..B#',
+      '#.#B#.#.#.#.#B#.#',
+      '#B.BBBB...BBBB.B#',
+      '#.#B#B#B#B#B#B#.#',
+      '#...BBBBBBBBB...#',
+      '#################',
+    ],
+    enemies: [{type:'wander',x:15,y:1},{type:'wander',x:1,y:11},{type:'wander',x:7,y:6},{type:'wander',x:9,y:6},{type:'chaser',x:15,y:11},{type:'bomber',x:8,y:1}],
+    items: [{type:'key',x:5,y:10},{type:'bomb',x:5,y:7},{type:'bomb',x:1,y:7},{type:'fire',x:10,y:6},{type:'fire',x:3,y:5},{type:'speed',x:3,y:4},{type:'shield',x:5,y:1},{type:'coin',x:8,y:11},{type:'coin',x:15,y:9},{type:'coin',x:3,y:10},{type:'coin',x:13,y:9},{type:'coin',x:15,y:7},{type:'coin',x:10,y:11},{type:'coin',x:8,y:3}] },
+  { id: 'builtin-fb07', name: 'Granja de trolls', rules: {timeLimit:200,lives:3}, skins: {},
+    player: {x:1,y:1}, exit: {x:14,y:5},
+    tiles: [
+      '#################',
+      '#..BBBB.B.BBB...#',
+      '#.#B#.#B#B#.#B#.#',
+      '#B..B##.#.##B...#',
+      '#B#.###.#.###.#B#',
+      '#.BBB.......BBB.#',
+      '#.#.###.#.###.#.#',
+      '#BB....B.B....BB#',
+      '#.#B###.#.###.#.#',
+      '#B...##B#B##...B#',
+      '#.#.#B#.#.#B#.#.#',
+      '#..B..B...B..BB.#',
+      '#################',
+    ],
+    enemies: [{type:'wander',x:15,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:3,y:9},{type:'chaser',x:13,y:9},{type:'bomber',x:7,y:5},{type:'bomber',x:9,y:5}],
+    items: [{type:'key',x:5,y:10},{type:'bomb',x:1,y:9},{type:'bomb',x:12,y:5},{type:'fire',x:3,y:5},{type:'speed',x:12,y:1},{type:'kick',x:13,y:2},{type:'coin',x:3,y:2},{type:'coin',x:13,y:5},{type:'coin',x:7,y:2},{type:'coin',x:4,y:3},{type:'coin',x:12,y:3},{type:'coin',x:9,y:2},{type:'coin',x:15,y:9}] },
+  { id: 'builtin-fb08', name: 'Guerra de flames', rules: {timeLimit:190,lives:2}, skins: {enemies:{chaser:{speed:2.5}}},
+    player: {x:1,y:1}, exit: {x:17,y:9},
+    tiles: [
+      '###################',
+      '#..BBBBBBBBBBBB...#',
+      '#.#B#.#.#B#.#.#B#.#',
+      '#BB..BBB.B.BBB..B.#',
+      '#.#.#.#.#B#.#.#.#.#',
+      '#BBBB...B.B...BBBB#',
+      '#.#B#B#B#B#B#B#B#.#',
+      '#.BBB...B.B...BBB.#',
+      '#B#.#B#B#.#B#.#.#B#',
+      '#BB....BBBBB..B.BB#',
+      '#.#.#B#.#.#.#.#.#.#',
+      '#..B..BBB..BB..BB.#',
+      '###################',
+    ],
+    enemies: [{type:'wander',x:17,y:1},{type:'wander',x:1,y:11},{type:'chaser',x:7,y:5},{type:'chaser',x:11,y:5},{type:'chaser',x:9,y:11},{type:'bomber',x:5,y:9},{type:'bomber',x:13,y:9}],
+    items: [{type:'key',x:13,y:6},{type:'bomb',x:3,y:2},{type:'bomb',x:8,y:5},{type:'fire',x:10,y:7},{type:'fire',x:15,y:2},{type:'speed',x:7,y:6},{type:'shield',x:9,y:2},{type:'coin',x:5,y:3},{type:'coin',x:16,y:3},{type:'coin',x:14,y:1},{type:'coin',x:5,y:1},{type:'coin',x:1,y:5},{type:'coin',x:16,y:11},{type:'coin',x:17,y:8},{type:'coin',x:8,y:9}] },
+  { id: 'builtin-fb09', name: 'El algoritmo', rules: {timeLimit:200,lives:2}, skins: {enemies:{chaser:{speed:2.6},bomber:{speed:2.3}}},
+    player: {x:1,y:1}, exit: {x:13,y:13},
+    tiles: [
+      '###################',
+      '#..B..BB...BB..B..#',
+      '#.#B#B#B#.#B#B#B#B#',
+      '#BBBBBBB.B.BBBBBBB#',
+      '#B#.#B#.#B#.#.#.#B#',
+      '#.....BB.#.B......#',
+      '#.#.#.#B#.#B#.#.#.#',
+      '#.....B..B..B.....#',
+      '#B#B#B#.#B#.#B#B#B#',
+      '#..BBB..B#...BBB..#',
+      '#B#B#.#.#B#.#.#B#B#',
+      '#.BB.BBBBBBBBB.BB.#',
+      '#.#.#.#.#.#.#.#.#B#',
+      '#.B..BB.B.B.BB..BB#',
+      '###################',
+    ],
+    enemies: [{type:'wander',x:17,y:1},{type:'wander',x:1,y:13},{type:'chaser',x:5,y:5},{type:'chaser',x:13,y:5},{type:'chaser',x:9,y:13},{type:'bomber',x:7,y:9},{type:'bomber',x:11,y:9}],
+    items: [{type:'key',x:9,y:11},{type:'bomb',x:12,y:11},{type:'fire',x:6,y:7},{type:'speed',x:13,y:3},{type:'pass',x:15,y:9},{type:'coin',x:15,y:10},{type:'coin',x:14,y:9},{type:'coin',x:14,y:3},{type:'coin',x:3,y:2},{type:'coin',x:15,y:11},{type:'coin',x:8,y:9},{type:'coin',x:12,y:3},{type:'coin',x:10,y:13}] },
+  { id: 'builtin-fb10', name: 'Final de temporada', rules: {timeLimit:190,lives:2}, skins: {enemies:{chaser:{speed:2.7},bomber:{speed:2.4}}},
+    player: {x:1,y:1}, exit: {x:18,y:5},
+    tiles: [
+      '#####################',
+      '#..BBBBB.B.B.BBBB...#',
+      '#.#B#B#.#.#.#.#B#B#B#',
+      '#BBBBBBB.B.B.BBBBBB.#',
+      '#.#B#.###B#B###.#B#.#',
+      '#.BB...#.....#...BB.#',
+      '#.#B#.###.#.###.#B#.#',
+      '#...BB.#.....#.BB...#',
+      '#B#.#B###.#.###B#.#B#',
+      '#B..B.B#.B.B.#B.B..B#',
+      '#.#B#.###B#B###.#B#.#',
+      '#......B.B.B.BB.....#',
+      '#.#B#B#.#B#B#.#B#B#.#',
+      '#.BBB.B.......B.BBBB#',
+      '#####################',
+    ],
+    enemies: [{type:'wander',x:19,y:1},{type:'wander',x:1,y:13},{type:'chaser',x:5,y:5},{type:'chaser',x:15,y:5},{type:'chaser',x:5,y:11},{type:'chaser',x:15,y:11},{type:'bomber',x:9,y:7},{type:'bomber',x:11,y:7}],
+    items: [{type:'key',x:14,y:9},{type:'bomb',x:11,y:9},{type:'fire',x:7,y:11},{type:'speed',x:11,y:12},{type:'shield',x:5,y:3},{type:'coin',x:3,y:1},{type:'coin',x:11,y:1},{type:'coin',x:5,y:7},{type:'coin',x:4,y:13},{type:'coin',x:15,y:8},{type:'coin',x:5,y:2},{type:'coin',x:2,y:3},{type:'coin',x:17,y:10},{type:'coin',x:2,y:5}] },
+] };
+const builtinLevel = id => { const L = BUILTIN_PACK.levels.find(x => x.id === id); return L ? normalizeLevel(L) : null; };
+const getAnyLevel = async id => id === 'builtin-test' ? makeTestLevel() : builtinLevel(id) || await Store.getLevel(id);
+const isBuiltin = id => String(id).startsWith('builtin-');
+
+/* ---------- Dificultad estimada de un nivel (1-100) ----------
+   Suma ponderada de ocho factores, cada uno entre 0 y 1:
+     enemigos 35   peso de cada enemigo (Opinólogo 1, Spoiler 2,2, Troll 3) × velocidad y vida respecto a las normales, /22
+     densidad 10   enemigos por cada 100 casillas transitables, /8
+     cercanía 10   (14 − pasos desde el inicio al enemigo más cercano, contando bloques como paso) /10
+     tiempo   10   (240 − segundos del límite) /180
+     vidas    10   (5 − vidas) /4
+     mejoras  15   1 − (mejoras del mapa + bombas y alcance iniciales de más) /12
+     objetivo  5   solo enemigos 0 · enemigos y salida 0,5 · llave y salida 1
+     tamaño    5   (casillas transitables − 60) /200 */
+const DIFFICULTY_WEIGHTS = { enemies: 35, density: 10, closeness: 10, time: 10, lives: 10, upgrades: 15, goal: 5, size: 5 };
+function levelDifficulty(L, detail = false) {
+  const R = { ...DEFAULT_RULES, ...(L.rules || {}) };
+  const W = L.tiles[0].length, H = L.tiles.length;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  let open = 0;
+  for (const r of L.tiles) for (const c of r) if (c !== '#') open++;
+  const ENEMY_WEIGHT = { wander: 1, chaser: 2.2, bomber: 3 };
+  let threat = 0;
+  for (const e of L.enemies || []) {
+    const base = ENEMY_TYPES[e.type], sk = L.skins?.enemies?.[e.type] || {};
+    threat += (ENEMY_WEIGHT[e.type] || 1) * ((sk.speed || base.speed) / base.speed) * ((sk.hp || base.hp) / base.hp);
+  }
+  // Pasos desde el inicio hasta el enemigo más cercano (los bloques cuentan como paso: hay que abrirlos)
+  const d = new Array(W * H).fill(Infinity), q = [L.player];
+  d[L.player.y * W + L.player.x] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const { x, y } = q[i];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = x + dx, b = y + dy;
+      if (L.tiles[b]?.[a] && L.tiles[b][a] !== '#' && d[b * W + a] === Infinity) { d[b * W + a] = d[y * W + x] + 1; q.push({ x: a, y: b }); }
+    }
+  }
+  const near = Math.min(99, ...(L.enemies || []).map(e => d[e.y * W + e.x]));
+  const UPGRADE = { bomb: 1, fire: 1, speed: 1, kick: 1, pass: 1, shield: 1, life: 2 };
+  const ups = (L.items || []).reduce((s, it) => s + (UPGRADE[it.type] || 0), 0)
+            + (R.startBombs - 1) * 2 + (R.startRange - 2) * 2;
+  const n = (L.enemies || []).length;
+  const parts = {
+    enemies: clamp(threat / 22),
+    density: clamp(n / open * 100 / 8),
+    closeness: n ? clamp((14 - near) / 10) : 0,
+    time: clamp((240 - R.timeLimit) / 180),
+    lives: clamp((5 - R.lives) / 4),
+    upgrades: clamp(1 - ups / 12),
+    goal: { 'enemies': 0, 'enemies-exit': 0.5, 'enemies-key-exit': 1, 'exit': 0.5, 'key-exit': 1 }[R.victory] ?? 0.5,
+    size: clamp((open - 60) / 200),
+  };
+  let total = 0;
+  for (const k in parts) total += parts[k] * DIFFICULTY_WEIGHTS[k];
+  total = Math.max(1, Math.min(100, Math.round(total)));
+  if (!detail) return total;
+  for (const k in parts) parts[k] = Math.round(parts[k] * DIFFICULTY_WEIGHTS[k] * 10) / 10;
+  return { total, parts };
 }
 
 /* =====================================================================
@@ -2252,6 +2517,9 @@ function endGame(won, text) {
   for (const t of stats) { const sp = document.createElement('span'); sp.innerHTML = t; box.appendChild(sp); }
   const rec = $('#overRecord'); rec.textContent = '';
   const L = G.L, score = G.score;
+  const next = won ? nextLevelIndex(L.id) : -1;
+  $('#btnNext').classList.toggle('hidden', next < 0);
+  $('#btnRetry').classList.toggle('sec', next >= 0);
   if (won) saveRecord(L.id, score).then(prev => {
     if (G?.L !== L) return;
     rec.innerHTML = prev === null ? `${ic('trophy')} ¡Primer récord en este nivel!` : score > prev ? `${ic('trophy')} ¡Nuevo récord! (antes ${prev})` : `Récord: ${prev}`;
@@ -2510,7 +2778,7 @@ function togglePause() {
   if (G.state === 'playing' || G.state === 'intro') {
     G.pausedFrom = G.state; G.state = 'paused';
     $('#pauseGoal').innerHTML = `${ic('target')} ${GOAL_TEXT[G.rules.victory]}` + (G.randomized ? ' · mejoras aleatorias' : '');
-    $('#btnEditCur').classList.toggle('hidden', G.L.id === 'builtin-test');
+    $('#btnEditCur').classList.toggle('hidden', isBuiltin(G.L.id));
     setScreen('pause');
   } else if (G.state === 'paused') { G.state = G.pausedFrom || 'playing'; setScreen(null); }
 }
@@ -2540,16 +2808,19 @@ $('#btnPack').onclick = async () => {
 };
 
 /* ---------- Carrusel de niveles del menú: vista previa y nombre ----------
-   Orden: nivel de prueba, los de los grupos (en su orden) y luego los sueltos, del más reciente al más antiguo.
+   Orden: paquete incluido (si está activo), los de los grupos activos (en su orden), los sueltos (del más reciente
+   al más antiguo) y el nivel de prueba. Un nivel que solo está en grupos desactivados no sale.
    El elegido se recuerda en localStorage 'fbLevelSel'. */
 const Carousel = { items: [], slides: [], i: 0 };
-async function orderedLevels() {
+async function orderedLevels(onlyActive = false) {
   let levels = [];
   try { levels = await Store.listLevels(); } catch {}
   const Gs = await loadGroups();
   const byId = new Map(levels.map(L => [L.id, L])), seen = new Set(), out = [];
-  for (const g of Gs.groups) for (const id of g.levels) if (byId.has(id) && !seen.has(id)) { seen.add(id); out.push(byId.get(id)); }
-  levels.sort((a, b) => (b.updated || 0) - (a.updated || 0)).forEach(L => { if (!seen.has(L.id)) out.push(L); });
+  for (const g of Gs.groups) if (!onlyActive || !g.off)
+    for (const id of g.levels) if (byId.has(id) && !seen.has(id)) { seen.add(id); out.push(byId.get(id)); }
+  const hidden = new Set(onlyActive ? Gs.groups.filter(g => g.off).flatMap(g => g.levels) : []);
+  levels.sort((a, b) => (b.updated || 0) - (a.updated || 0)).forEach(L => { if (!seen.has(L.id) && !hidden.has(L.id)) out.push(L); });
   return out;
 }
 // Mapa en miniatura: muros, bloques, suelo a cuadros, salida y objetos a la vista, jugador y enemigos
@@ -2580,7 +2851,8 @@ function drawLevelPreview(cv, L) {
   dot(L.player, L.skins?.player?.color || PLAYER_COLOR, 0.38);
 }
 async function refreshCarousel() {
-  const items = [makeTestLevel(), ...await orderedLevels()];
+  const Gs = await loadGroups();
+  const items = [...(Gs.builtinOff ? [] : BUILTIN_PACK.levels.map(normalizeLevel)), ...await orderedLevels(true), makeTestLevel()];
   const keep = Carousel.items[Carousel.i]?.id || localStorage.getItem('fbLevelSel');
   Carousel.items = items;
   Carousel.i = Math.max(0, items.findIndex(L => L.id === keep));
@@ -2618,6 +2890,16 @@ function selectLevel(j) {
   layoutCarousel();
 }
 const playSelected = () => { const L = Carousel.items[Carousel.i]; if (L) playLevelById(L.id); };
+// Siguiente del carrusel tras ganar (el nivel de prueba no cuenta como siguiente)
+function nextLevelIndex(id) {
+  const i = Carousel.items.findIndex(L => L.id === id), n = Carousel.items[i + 1];
+  return i >= 0 && n && n.id !== 'builtin-test' ? i + 1 : -1;
+}
+$('#btnNext').onclick = () => {
+  const j = currentLevel ? nextLevelIndex(currentLevel.id) : -1;
+  if (j < 0) return;
+  selectLevel(j); playSelected();
+};
 $('#carPrev').onclick = () => selectLevel(Carousel.i - 1);
 $('#carNext').onclick = () => selectLevel(Carousel.i + 1);
 $('#btnPlay').onclick = playSelected;
@@ -2664,7 +2946,9 @@ async function refreshLevelList() {
     const name = document.createElement('span');
     name.textContent = L.name;
     const sub = document.createElement('small');
-    sub.innerHTML = esc(L.builtin ? 'Integrado' : (L.width ? `${L.width}×${L.height}` : '') + (L.updated ? ' · ' + new Date(L.updated).toLocaleDateString() : ''))
+    let dif = '';
+    try { dif = ' · dificultad ' + levelDifficulty(L.builtin ? makeTestLevel() : normalizeLevel(L)); } catch {}
+    sub.innerHTML = esc((L.builtin ? 'Integrado' : (L.width ? `${L.width}×${L.height}` : '') + (L.updated ? ' · ' + new Date(L.updated).toLocaleDateString() : '')) + dif)
       + (records[L.id] ? ` · ${ic('trophy')} ${records[L.id].score}` : '');
     name.appendChild(sub);
     row.appendChild(name);
@@ -2684,45 +2968,79 @@ async function refreshGroupList() {
   const Gs = await loadGroups();
   const levels = await orderedLevels();
   const exists = new Set(levels.map(L => L.id));
-  list.innerHTML = Gs.groups.length ? '' : '<p class="hint">Agrupa niveles para jugarlos seguidos y compartirlos en un solo archivo (.niveles.zip).</p>';
-  const update = async fn => { const Gs2 = await loadGroups(); const g = Gs2.groups.find(x => x.id === fn.id); if (g) { fn.do(g, Gs2); await saveGroups(Gs2); } refreshGroupList(); };
+  const records = (await Store.getMeta('records').catch(() => null)) || {};
+  list.innerHTML = '';
+  const save = async fn => { const Gs2 = await loadGroups(); fn(Gs2); await saveGroups(Gs2); refreshGroupList(); };
+  const update = (id, fn) => save(Gs2 => { const g = Gs2.groups.find(x => x.id === id); if (g) fn(g, Gs2); });
+  const toggleOpen = id => { openGroup = openGroup === id ? null : id; refreshGroupList(); };
+  const groupRow = (title, subText, on, onToggle) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (on ? '' : ' off');
+    const b = document.createElement('button');
+    b.className = 'switch' + (on ? ' on' : ''); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on);
+    b.title = on ? 'Activado: sale en el menú' : 'Desactivado: no sale en el menú'; b.setAttribute('aria-label', 'Activar ' + title);
+    b.onclick = onToggle;
+    const name = document.createElement('span'); name.textContent = title;
+    const sub = document.createElement('small'); sub.textContent = subText;
+    name.appendChild(sub); row.append(b, name);
+    list.appendChild(row);
+    return row;
+  };
+  // Paquete incluido: se activa, se ven sus niveles y se exporta; no se edita ni se borra
+  {
+    const P = BUILTIN_PACK, on = !Gs.builtinOff, Ls = P.levels.map(normalizeLevel), D = Ls.map(L => levelDifficulty(L));
+    const row = groupRow(P.name, `Incluido · ${Ls.length} niveles · dificultad ${Math.min(...D)} a ${Math.max(...D)}`, on,
+      () => save(x => { x.builtinOff = on; }));
+    rowButton(row, 'cards', 'Ver sus niveles', () => toggleOpen(P.id), openGroup === P.id ? 'play' : '');
+    rowButton(row, 'download', 'Exportar el paquete (.niveles.zip)', async () => {
+      try { await exportGroupZip({ name: P.name, levels: Ls.map(L => L.id) }, async id => { const { id: _, ...L } = builtinLevel(id); return L; }); }
+      catch (e) { toast('Error al exportar: ' + e.message); }
+    });
+    if (openGroup === P.id) {
+      const box = document.createElement('div');
+      box.className = 'groupLevels';
+      Ls.forEach((L, k) => {
+        const lv = document.createElement('div'); lv.className = 'lv';
+        const t = document.createElement('span'); t.textContent = `${k + 1}. ${L.name}`;
+        const d = document.createElement('small');
+        d.innerHTML = esc(`dificultad ${D[k]}`) + (records[L.id] ? ` · ${ic('trophy')} ${records[L.id].score}` : '');
+        lv.append(t, d); box.appendChild(lv);
+      });
+      list.appendChild(box);
+    }
+  }
   for (const g of Gs.groups) {
     const n = g.levels.filter(id => exists.has(id)).length;
-    const row = document.createElement('div');
-    row.className = 'row';
-    const name = document.createElement('span');
-    name.textContent = g.name;
-    const sub = document.createElement('small'); sub.textContent = n === 1 ? '1 nivel' : `${n} niveles`;
-    name.appendChild(sub); row.appendChild(name);
-    rowButton(row, 'cards', 'Elegir sus niveles', () => { openGroup = openGroup === g.id ? null : g.id; refreshGroupList(); }, openGroup === g.id ? 'play' : '');
+    const row = groupRow(g.name, n === 1 ? '1 nivel' : `${n} niveles`, !g.off, () => update(g.id, x => { x.off = !x.off; }));
+    rowButton(row, 'cards', 'Elegir sus niveles', () => toggleOpen(g.id), openGroup === g.id ? 'play' : '');
     rowButton(row, 'pencil', 'Renombrar', () => {
       const nn = prompt('Nombre del grupo', g.name)?.trim();
-      if (nn) update({ id: g.id, do: x => { x.name = nn.slice(0, 60); } });
+      if (nn) update(g.id, x => { x.name = nn.slice(0, 60); });
     });
     rowButton(row, 'download', 'Exportar el grupo (.niveles.zip)', async () => {
       try { await exportGroupZip({ ...g, levels: g.levels.filter(id => exists.has(id)) }); } catch (e) { toast('Error al exportar: ' + e.message); }
     });
     rowButton(row, 'trash', 'Borrar el grupo (no borra sus niveles)', () => {
       if (!confirm(`¿Borrar el grupo "${g.name}"? Sus niveles no se borran.`)) return;
-      update({ id: g.id, do: (x, Gs2) => { Gs2.groups.splice(Gs2.groups.indexOf(x), 1); } });
+      update(g.id, (x, Gs2) => { Gs2.groups.splice(Gs2.groups.indexOf(x), 1); });
     });
-    list.appendChild(row);
     if (openGroup !== g.id) continue;
     const box = document.createElement('div');
     box.className = 'groupLevels';
     if (!levels.length) box.innerHTML = '<p class="hint">Aún no tienes niveles propios: créalos con el editor o impórtalos.</p>';
-    for (const L of [...levels].sort((a, b) => a.name.localeCompare(b.name))) {   // orden fijo al marcar
+    for (const L of [...levels].sort((a, b) => a.name.localeCompare(b.name))) {
       const lab = document.createElement('label');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = g.levels.includes(L.id);
-      cb.onchange = () => update({ id: g.id, do: x => {
+      cb.onchange = () => update(g.id, x => {
         x.levels = x.levels.filter(id => id !== L.id);
         if (cb.checked) x.levels.push(L.id);
-      } });
+      });
       const t = document.createElement('span'); t.textContent = L.name;
       lab.append(cb, t); box.appendChild(lab);
     }
     list.appendChild(box);
   }
+  if (!Gs.groups.length) list.insertAdjacentHTML('beforeend', '<p class="hint">Crea grupos con tus niveles para jugarlos seguidos y compartirlos en un solo archivo (.niveles.zip).</p>');
 }
 $('#btnNewGroup').onclick = async () => {
   const name = prompt('Nombre del grupo nuevo', 'Mis niveles')?.trim();
@@ -2737,7 +3055,7 @@ $('#btnNewGroup').onclick = async () => {
 async function playLevelById(id) {
   Sfx.unlock();
   try {
-    const L = id === 'builtin-test' ? makeTestLevel() : await Store.getLevel(id);
+    const L = await getAnyLevel(id);
     if (!L) throw new Error('No se encuentra el nivel');
     await startLevel(L);
   } catch (e) { toast('No se pudo cargar: ' + e.message); showMenu(); }
