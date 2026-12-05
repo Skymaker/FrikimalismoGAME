@@ -160,7 +160,8 @@ Tocar a un enemigo es morir, pero solo cuenta su cuerpo: sus centros tienen que 
 - Va a la **mitad de la velocidad inicial del jugador** (1,7 con las reglas por defecto), salvo que el nivel le fije otra.
 - Si tiene al jugador a 8 casillas o menos, levanta el bastón y **lanza hasta 4 bombas** (del tamaño normal, llama de
   1 casilla) a casillas libres que están a 2 pasos de las suyas, las más cercanas al jugador: su explosión no le alcanza.
-  Cuando han estallado todas, espera **10 s** para la siguiente oleada.
+  Mientras vuelan y hasta **2 s** después de que estalle la última, no se mueve. Cuando han estallado todas, espera
+  **10 s** para la siguiente oleada.
 - **Bombas de fogueo**: en un 35 % de las oleadas, una de sus bombas no explota y suelta una mejora (+1 bomba,
   +1 alcance, velocidad, escudo, patada o vida extra).
 - **Reloj de arena**: si quedan **30 s o menos**, en cada oleada una de sus bombas se convierte en un reloj de arena

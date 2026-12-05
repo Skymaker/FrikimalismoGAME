@@ -2508,6 +2508,7 @@ function updateEnemy(e, dt) {
    en vez de explotar, suelta una mejora. Las llamas (también las suyas) le quitan un punto de vida en cualquiera
    de sus casillas; tocarle es morir. */
 const BOSS_TOUCH = 0.8;
+const BOSS_AFTER_WAVE = 2;   // segundos que se queda quieto tras estallar su oleada
 // Distancia de contacto de los enemigos normales (centro a centro): hay que tocarse de verdad para morir
 const ENEMY_TOUCH = 0.45;
 const BOSS_WAVE_WAIT = 10, BOSS_THROW_TIME = 0.9, BOSS_FLIGHT = 0.55, BOSS_REACH = 8, BOSS_DUD_CHANCE = 0.35, BOSS_DUD_DELAY = 0.7;
@@ -2663,6 +2664,8 @@ function updateBoss(e, dt) {
   if (bossLowTime() && !e.lowTime) { e.lowTime = true; e.waveCd = Math.min(e.waveCd, 1.5); }   // ¡queda poco!
   if (!bossLowTime()) e.lowTime = false;
   if (e.throwT > 0) e.throwT = Math.max(0, e.throwT - dt);
+  // Mientras sus bombas vuelan o esperan a estallar, quieto; y aún 2 s más después de la última
+  if (e.wave.size || e.thrown) e.idle = Math.max(e.idle, BOSS_AFTER_WAVE);
   let dist = e.speed * dt, moved = 0;
   if (e.idle > 0) { e.idle -= dt; dist = 0; }
   for (let guard = 0; dist > 1e-6 && guard < 4; guard++) {
