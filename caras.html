@@ -195,6 +195,9 @@ const ENEMY_TYPES = {
   wander: { name: 'Opinólogo', icon: 'speech', desc: 'Deambula opinando sin saber',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
   chaser: { name: 'Spoiler',   icon: 'clapper', desc: 'Te persigue para contarte el final (y esquiva las bombas)', color: '#d61f8c', speed: 2.3, hp: 1, points: 200 },
   bomber: { name: 'Troll',     icon: 'troll', desc: 'Suelta bombas cuando te tiene a tiro',          color: '#2a9d8f', speed: 2.1, hp: 2, points: 300 },
+  // Jefe final: ocupa 2×2 casillas (x, y = la de arriba a la izquierda). Su velocidad por defecto es la mitad de la
+  // velocidad inicial del jugador (se calcula al empezar; 1,7 con las reglas por defecto)
+  boss:   { name: 'Maximus Influencer', icon: 'mic', desc: 'Jefe final: ocupa 2×2, aguanta 20 bombazos y lanza oleadas de 4 bombas', color: '#7b2cbf', speed: 1.7, hp: 20, points: 2000, size: 2 },
 };
 const PLAYER_COLOR = '#ffb703';
 /* Estilo de la cara: 'card' = tarjeta enmarcada sobre los hombros · 'cutout' = recortada, grande y delante del cuerpo
@@ -446,6 +449,20 @@ function drawFaceCard(x, img, color, style = 'player') {
         x.fillStyle = '#ffd166'; x.beginPath(); x.arc(92, 112, 22, 0, 7); x.arc(164, 112, 22, 0, 7); x.fill();
         x.fillStyle = '#fff'; x.beginPath(); x.arc(84, 104, 7, 0, 7); x.arc(156, 104, 7, 0, 7); x.fill();
         x.beginPath(); x.moveTo(100, 172); x.lineTo(156, 172); x.stroke();
+      } else if (style === 'boss') {       // influencer: gafas de sol, sonrisa de anuncio e insignia de verificado
+        x.fillStyle = INK; roundRect(x, 46, 86, 74, 46, 18); x.fill(); roundRect(x, 136, 86, 74, 46, 18); x.fill();
+        x.fillRect(112, 96, 32, 8);
+        x.fillStyle = 'rgba(255,255,255,.55)';
+        x.beginPath(); x.moveTo(58, 96); x.lineTo(78, 96); x.lineTo(62, 120); x.fill();
+        x.beginPath(); x.moveTo(148, 96); x.lineTo(168, 96); x.lineTo(152, 120); x.fill();
+        x.fillStyle = '#fff'; x.lineWidth = 8;
+        x.beginPath(); x.moveTo(70, 158); x.quadraticCurveTo(128, 222, 186, 158); x.closePath(); x.fill(); x.stroke();
+        x.lineWidth = 4; x.beginPath(); x.moveTo(78, 166); x.lineTo(178, 166); x.stroke();
+        x.fillStyle = '#1d9bf0'; x.beginPath();
+        for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 22 : 28; x.lineTo(200 + Math.cos(a) * r, 56 + Math.sin(a) * r); }
+        x.fill();
+        x.strokeStyle = '#fff'; x.lineWidth = 7;
+        x.beginPath(); x.moveTo(188, 56); x.lineTo(197, 66); x.lineTo(213, 47); x.stroke();
       } else {                             // jugador: sonriente
         eyes(26, 12);
         x.beginPath(); x.arc(128, 150, 38, .2 * Math.PI, .8 * Math.PI); x.stroke();

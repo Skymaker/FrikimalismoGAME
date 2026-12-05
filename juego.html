@@ -214,6 +214,7 @@
   <div class="chip"><i data-ic="fire"></i> <b id="hRange">2</b></div>
   <div class="chip"><i data-ic="star"></i> <b id="hScore">0</b></div>
   <div class="chip" id="cEnemies"><i data-ic="monster"></i> <b id="hEnemies">0</b></div>
+  <div class="chip hide" id="cBoss" title="Vida del jefe"><i data-ic="mic"></i> <b id="hBoss"></b></div>
   <div class="chip hide" id="cKey"><i data-ic="key"></i></div>
   <div class="chip hide" id="cPowers"><b id="hPowers"></b></div>
 </div>
@@ -416,6 +417,9 @@ const ENEMY_TYPES = {
   wander: { name: 'Opinólogo', icon: 'speech', desc: 'Deambula opinando sin saber',                   color: '#e76f51', speed: 1.9, hp: 1, points: 100 },
   chaser: { name: 'Spoiler',   icon: 'clapper', desc: 'Te persigue para contarte el final (y esquiva las bombas)', color: '#d61f8c', speed: 2.3, hp: 1, points: 200 },
   bomber: { name: 'Troll',     icon: 'troll', desc: 'Suelta bombas cuando te tiene a tiro',          color: '#2a9d8f', speed: 2.1, hp: 2, points: 300 },
+  // Jefe final: ocupa 2×2 casillas (x, y = la de arriba a la izquierda). Su velocidad por defecto es la mitad de la
+  // velocidad inicial del jugador (se calcula al empezar; 1,7 con las reglas por defecto)
+  boss:   { name: 'Maximus Influencer', icon: 'mic', desc: 'Jefe final: ocupa 2×2, aguanta 20 bombazos y lanza oleadas de 4 bombas', color: '#7b2cbf', speed: 1.7, hp: 20, points: 2000, size: 2 },
 };
 const PLAYER_COLOR = '#ffb703';
 /* Estilo de la cara: 'card' = tarjeta enmarcada sobre los hombros · 'cutout' = recortada, grande y delante del cuerpo
@@ -558,7 +562,7 @@ const enemyConfig = (L, type) => {
   const set = Object.entries(L.skins.enemies[type] || {}).filter(([, v]) => v !== undefined && v !== null && v !== '');
   const c = { ...ENEMY_TYPES[type], ...Object.fromEntries(set) };
   c.speed = Math.min(8, Math.max(0.5, +c.speed || ENEMY_TYPES[type].speed));
-  c.hp = Math.min(10, Math.max(1, Math.round(+c.hp || 1)));
+  c.hp = Math.min(type === 'boss' ? 50 : 10, Math.max(1, Math.round(+c.hp || 1)));
   c.points = Math.max(0, Math.round(+c.points || 0));
   return c;
 };
@@ -596,7 +600,8 @@ function normalizeLevel(raw) {
   const inside = p => p && Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.y >= 0
                       && p.x < L.width && p.y < L.height && L.tiles[p.y][p.x] !== '#';
   L.enemies = Array.isArray(L.enemies)
-    ? L.enemies.filter(e => inside(e) && ENEMY_TYPES[e.type]).map(e => ({ type: e.type, x: e.x, y: e.y })) : [];
+    ? L.enemies.filter(e => ENEMY_TYPES[e.type] && inside(e) && (e.type !== 'boss' || inside({ x: e.x + 1, y: e.y }) && inside({ x: e.x, y: e.y + 1 }) && inside({ x: e.x + 1, y: e.y + 1 })))
+        .map(e => ({ type: e.type, x: e.x, y: e.y })) : [];
   const items = new Map(); // como mucho un item por casilla
   for (const it of Array.isArray(L.items) ? L.items : []) {
     const type = it.type === 'gem' ? 'coin' : it.type; // los antiguos Discos de oro pasan a ser MX Dollars
@@ -1001,6 +1006,29 @@ const BUILTIN_PACK = { id: 'builtin-pack', name: 'Temporada 1', levels: [
     ],
     enemies: [{type:'chaser',x:5,y:5},{type:'chaser',x:15,y:5},{type:'chaser',x:5,y:11},{type:'chaser',x:15,y:11},{type:'bomber',x:9,y:7},{type:'bomber',x:11,y:7}],
     items: [{type:'key',x:14,y:3},{type:'bomb',x:4,y:1},{type:'bomb',x:2,y:3},{type:'fire',x:9,y:9},{type:'fire',x:11,y:10},{type:'speed',x:11,y:12},{type:'shield',x:6,y:3},{type:'coin',x:3,y:1},{type:'coin',x:13,y:1},{type:'coin',x:5,y:7},{type:'coin',x:4,y:13},{type:'coin',x:5,y:8},{type:'coin',x:5,y:2},{type:'coin',x:3,y:3},{type:'coin',x:17,y:10},{type:'coin',x:4,y:5}] },
+  { id: 'builtin-fb11', name: 'Maximus Influencer', rules: {timeLimit:380,lives:3}, skins: {},
+    player: {x:1,y:1}, exit: {x:21,y:15},
+    tiles: [
+      '#########################',
+      '#..BBBBB.B.....B.BBBB...#',
+      '#.#.#B#B#.#.#.#.#B#B#.#.#',
+      '#BBBB....B.BBB.B....BBB.#',
+      '#B#B#...............#B#B#',
+      '#BBBB.B...........B.BBBB#',
+      '#B#B#...#.......#...#B#B#',
+      '#.B.BB.B.........B.BB.B.#',
+      '#.#.#...............#.#.#',
+      '#.B.BB..B.......B..BB.B.#',
+      '#B#B#BB.#.......#.BB#B#B#',
+      '#BB.B...............B.BB#',
+      '#.#B#......B.B......#B#.#',
+      '#.BB.BBB..B...B..BBB.BB.#',
+      '#.#.#.#.#B#B#B#B#.#.#.#.#',
+      '#..BB...BB.....BB...BB..#',
+      '#########################',
+    ],
+    enemies: [{type:'boss',x:11,y:7},{type:'chaser',x:23,y:15},{type:'bomber',x:1,y:15},{type:'wander',x:23,y:1},{type:'chaser',x:23,y:8},{type:'bomber',x:1,y:8}],
+    items: [{type:'key',x:22,y:3},{type:'bomb',x:1,y:11},{type:'bomb',x:11,y:3},{type:'fire',x:3,y:1},{type:'fire',x:5,y:1},{type:'speed',x:13,y:3},{type:'kick',x:3,y:6},{type:'shield',x:3,y:13},{type:'life',x:1,y:10},{type:'coin',x:21,y:6},{type:'coin',x:8,y:15},{type:'coin',x:4,y:5},{type:'coin',x:5,y:10},{type:'coin',x:17,y:2},{type:'coin',x:14,y:13},{type:'coin',x:17,y:13},{type:'coin',x:9,y:15},{type:'coin',x:6,y:1},{type:'coin',x:2,y:3},{type:'coin',x:4,y:11},{type:'coin',x:19,y:9}] },
 ] };
 const builtinLevel = id => { const L = BUILTIN_PACK.levels.find(x => x.id === id); return L ? normalizeLevel(L) : null; };
 const getAnyLevel = async id => builtinLevel(id) || await Store.getLevel(id);
@@ -1013,10 +1041,11 @@ const isBuiltin = id => String(id).startsWith('builtin-');
                  si la llave o la salida están escondidas bajo un bloque, ese tramo ×1,6 (hay que buscarlas)
      enemigos    por cada uno: la mitad del camino hasta su sitio (se mueven y salen al encuentro)
                  + intentos × (mecha + 1,5 s); intentos: Opinólogo 1,5 · Spoiler 1,2 · Troll 1,5 por cada vida
+                 · jefe 0,8 por cada vida (es grande: cuesta poco acertarle, pero aguanta 20)
      margen      10 s
    Dificultad: suma ponderada de ocho factores, cada uno entre 0 y 1:
      tiempo   25   (tiempo necesario / tiempo límite − 0,25) / 0,65: hasta un 25 % del límite no aprieta; desde el 90 %, al máximo
-     enemigos 30   peso de cada enemigo (Opinólogo 1, Spoiler 2,2, Troll 3) × velocidad y vida respecto a las normales, /22
+     enemigos 30   peso de cada enemigo (Opinólogo 1, Spoiler 2,2, Troll 3, jefe 12) × velocidad y vida respecto a las normales, /22
      mejoras  12   1 − (mejoras del mapa + bombas y alcance iniciales de más + velocidad inicial de más) /12
      vidas    10   (5 − vidas) /4
      densidad  8   enemigos por cada 100 casillas transitables, /8
@@ -1062,11 +1091,11 @@ function estimateLevelTime(L) {
   let hunt = 0;
   if (needEnemies) {
     const fromStart = levelPathCosts(L, L.player, R);
-    const TRIES = { wander: 1.5, chaser: 1.2, bomber: 1.5 };
+    const TRIES = { wander: 1.5, chaser: 1.2, bomber: 1.5, boss: 0.8 };
     for (const e of enemies) {
       const base = ENEMY_TYPES[e.type], hp = L.skins?.enemies?.[e.type]?.hp || base.hp;
       const c = fromStart(e);
-      hunt += (c < Infinity ? c / 2 : 0) + (TRIES[e.type] || 1.5) * (e.type === 'bomber' ? hp : 1) * (R.bombTimer + 1.5);
+      hunt += (c < Infinity ? c / 2 : 0) + (TRIES[e.type] || 1.5) * (e.type === 'bomber' || e.type === 'boss' ? hp : 1) * (R.bombTimer + 1.5);
     }
   }
   const needed = Math.round(route + hunt + 10);
@@ -1078,7 +1107,7 @@ function levelDifficulty(L, detail = false) {
   const clamp = v => Math.max(0, Math.min(1, v));
   let open = 0;
   for (const r of L.tiles) for (const c of r) if (c !== '#') open++;
-  const ENEMY_WEIGHT = { wander: 1, chaser: 2.2, bomber: 3 };
+  const ENEMY_WEIGHT = { wander: 1, chaser: 2.2, bomber: 3, boss: 12 };
   let threat = 0;
   for (const e of L.enemies || []) {
     const base = ENEMY_TYPES[e.type], sk = L.skins?.enemies?.[e.type] || {};
@@ -1185,11 +1214,23 @@ function roundRect(x, X, Y, W, H, r) {
 
 /* Tarjeta de cara: imagen (o cara por defecto) en un marco redondeado */
 // style: 'player' | 'wander' | 'chaser' | 'bomber' (cara por defecto si no hay imagen)
-function makeFaceTexture(img, color, style = 'player') {
-  return canvasTex(256, 256, (x) => drawFaceCard(x, img, color, style));
+function makeFaceTexture(img, color, style = 'player', up = 1) {
+  return canvasTex(256 * up, 256 * up, (x) => { x.scale(up, up); drawFaceCard(x, img, color, style, up); });
+}
+/* Amplía una imagen a w×h con interpolación de calidad y, si se agranda, un leve desenfoque (filtro de suavizado)
+   para que no se vean escalones ni bloques. La usan las caras del jefe, que se ven al doble de tamaño */
+function smoothUpscale(img, w, h) {
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  const ratio = w / (img.width || w);
+  if (ratio > 1.05) g.filter = `blur(${Math.min(2, ratio / 3).toFixed(2)}px)`;
+  g.drawImage(img, 0, 0, w, h);
+  return c;
 }
 // Dibuja la tarjeta en un lienzo de 256×256 (también se usa para la vista previa del creador de caras)
-function drawFaceCard(x, img, color, style = 'player') {
+function drawFaceCard(x, img, color, style = 'player', up = 1) {
   const S = 256;
   {
     x.clearRect(0, 0, S, S);
@@ -1202,7 +1243,7 @@ function drawFaceCard(x, img, color, style = 'player') {
       x.fillStyle = g; x.fillRect(0, 0, S, S);
       const k = Math.max((S - 40) / img.width, (S - 40) / img.height);
       const w = img.width * k, h = img.height * k;
-      x.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+      x.drawImage(up > 1 ? smoothUpscale(img, w * up, h * up) : img, (S - w) / 2, (S - h) / 2, w, h);
     } else {
       x.fillStyle = color; x.fillRect(0, 0, S, S);
       const INK = '#1d1d2e';
@@ -1225,6 +1266,20 @@ function drawFaceCard(x, img, color, style = 'player') {
         x.fillStyle = '#ffd166'; x.beginPath(); x.arc(92, 112, 22, 0, 7); x.arc(164, 112, 22, 0, 7); x.fill();
         x.fillStyle = '#fff'; x.beginPath(); x.arc(84, 104, 7, 0, 7); x.arc(156, 104, 7, 0, 7); x.fill();
         x.beginPath(); x.moveTo(100, 172); x.lineTo(156, 172); x.stroke();
+      } else if (style === 'boss') {       // influencer: gafas de sol, sonrisa de anuncio e insignia de verificado
+        x.fillStyle = INK; roundRect(x, 46, 86, 74, 46, 18); x.fill(); roundRect(x, 136, 86, 74, 46, 18); x.fill();
+        x.fillRect(112, 96, 32, 8);
+        x.fillStyle = 'rgba(255,255,255,.55)';
+        x.beginPath(); x.moveTo(58, 96); x.lineTo(78, 96); x.lineTo(62, 120); x.fill();
+        x.beginPath(); x.moveTo(148, 96); x.lineTo(168, 96); x.lineTo(152, 120); x.fill();
+        x.fillStyle = '#fff'; x.lineWidth = 8;
+        x.beginPath(); x.moveTo(70, 158); x.quadraticCurveTo(128, 222, 186, 158); x.closePath(); x.fill(); x.stroke();
+        x.lineWidth = 4; x.beginPath(); x.moveTo(78, 166); x.lineTo(178, 166); x.stroke();
+        x.fillStyle = '#1d9bf0'; x.beginPath();
+        for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 22 : 28; x.lineTo(200 + Math.cos(a) * r, 56 + Math.sin(a) * r); }
+        x.fill();
+        x.strokeStyle = '#fff'; x.lineWidth = 7;
+        x.beginPath(); x.moveTo(188, 56); x.lineTo(197, 66); x.lineTo(213, 47); x.stroke();
       } else {                             // jugador: sonriente
         eyes(26, 12);
         x.beginPath(); x.arc(128, 150, 38, .2 * Math.PI, .8 * Math.PI); x.stroke();
@@ -1240,6 +1295,7 @@ function drawCutout(x, img, S = 256) {
   if (!img) return;
   const pad = S * 0.07, k = Math.min((S - 2 * pad) / img.width, (S - 2 * pad) / img.height);
   const w = img.width * k, h = img.height * k, X = (S - w) / 2, Y = (S - h) / 2;
+  if (S > 256) img = smoothUpscale(img, w, h);   // cara del jefe (512): ampliada con suavizado
   const sil = color => {
     const c = document.createElement('canvas'); c.width = c.height = S;
     const g = c.getContext('2d');
@@ -1253,10 +1309,11 @@ function drawCutout(x, img, S = 256) {
   x.drawImage(img, X, Y, w, h);
 }
 const makeCutoutTexture = img => canvasTex(256, 256, x => drawCutout(x, img));
-// Cara de un personaje según su estilo (sin imagen, la recortada no tiene sentido: se usa la tarjeta)
+// Cara de un personaje según su estilo (sin imagen, la recortada no tiene sentido: se usa la tarjeta).
+// La del jefe se ve al doble de tamaño: se dibuja a 512 px con la imagen ampliada y suavizada
 function makeFace(img, color, kind, style) {
-  const cutout = style === 'cutout' && !!img;
-  return { tex: cutout ? makeCutoutTexture(img) : makeFaceTexture(img, color, kind), cutout };
+  const cutout = style === 'cutout' && !!img, up = kind === 'boss' ? 2 : 1;
+  return { tex: cutout ? canvasTex(256 * up, 256 * up, x => drawCutout(x, img, 256 * up)) : makeFaceTexture(img, color, kind, up), cutout };
 }
 
 /* ---------- Aspecto de items y salida ---------- */
@@ -1532,7 +1589,7 @@ async function startLevel(raw, opts = {}) {
   G = {
     L, W, H, rules: R, root, board,
     grid: new Uint8Array(W * H), bombAt: new Array(W * H).fill(null),
-    crates: new Map(), burning: [], bombs: [], flames: new Map(), particles: [],
+    crates: new Map(), burning: [], bombs: [], thrown: [], flames: new Map(), particles: [],
     items: new Map(), exit: null, enemies: [], dying: [], score: 0, hasKey: false,
     danger: new Uint8Array(W * H), bfsPrev: new Int32Array(W * H), bfsDist: new Int32Array(W * H),
     time: R.timeLimit, state: 'loading', randomized, shake: 0, hud: {}, // pasa a 'playing' al terminar de montar el nivel
@@ -1635,7 +1692,10 @@ async function startLevel(raw, opts = {}) {
     G.disposables.push(enemyFaces[t].tex);
   });
   for (const e of L.enemies) {
-    const en = makeEnemy(e, enemyConfig(LS, e.type), enemyFaces[e.type]);
+    const cfg = enemyConfig(LS, e.type);
+    // El jefe va a la mitad de la velocidad inicial del jugador (salvo que el nivel le fije otra)
+    if (e.type === 'boss' && !(+LS.skins.enemies.boss?.speed)) cfg.speed = R.startSpeed / 2;
+    const en = makeEnemy(e, cfg, enemyFaces[e.type]);
     board.add(en.mesh);
     G.enemies.push(en);
   }
@@ -1832,7 +1892,58 @@ function instancedModel(template, cells, disposables) {
   return out;
 }
 
-const ENEMY_ACC = { wander: 'opinologo', chaser: 'spoiler', bomber: 'troll' };
+const ENEMY_ACC = { wander: 'opinologo', chaser: 'spoiler', bomber: 'troll', boss: 'jefe' };
+
+/* Bastón con micrófono de podcast del jefe (acc_jefe). Si modelos/personaje.glb no lo trae, se hace aquí.
+   Origen en el puño: el bastón baja hasta el suelo (grip = altura del puño en reposo, medida a lo largo del bastón)
+   y sube por encima del hombro con el micrófono en lo alto */
+const BOSS_GRIP = { arm: -0.25, armZ: 0.42, fore: -0.7, tilt: 0.17, fist: new THREE.Vector3(0, -0.15, 0.06) };
+MAT.bossGold = new THREE.MeshStandardMaterial({ name: 'oro', color: 0xffc23d, roughness: .3, metalness: .7, flatShading: true });
+MAT.bossGrille = new THREE.MeshStandardMaterial({ name: 'rejilla', color: 0xb8c0cc, roughness: .35, metalness: .8, flatShading: true });
+MAT.bossPink = new THREE.MeshStandardMaterial({ name: 'fm', color: 0xd61f8c, roughness: .5, flatShading: true });
+function makeStaffMic(grip) {
+  const M = (geo, mat, pos, rot) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); if (rot) m.rotation.set(...rot); m.castShadow = true; return m; };
+  const g = new THREE.Group(); g.name = 'acc_jefe';
+  const up = 0.62, len = grip + up;
+  g.add(M(new THREE.CylinderGeometry(0.02, 0.024, len, 8), MAT.mic, [0, (up - grip) / 2, 0]));
+  g.add(M(new THREE.CylinderGeometry(0.03, 0.022, 0.05, 8), MAT.bossGold, [0, -grip + 0.025, 0]));      // contera, en el suelo
+  for (const y of [0.09, -0.09, up - 0.04]) g.add(M(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 10), MAT.bossGold, [0, y, 0]));
+  const top = new THREE.Group(); top.position.y = up; g.add(top);
+  top.add(M(new THREE.TorusGeometry(0.085, 0.012, 6, 18, Math.PI), MAT.mic, [0, 0.085, 0], [0, 0, Math.PI]));
+  top.add(M(new THREE.TorusGeometry(0.1, 0.01, 6, 20), MAT.mic, [0, 0.11, 0], [Math.PI / 2, 0, 0]));
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    top.add(M(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 4), MAT.bossPink, [Math.cos(a) * 0.08, 0.11, Math.sin(a) * 0.08], [0, 0, Math.PI / 2 * Math.cos(a)]));
+  }
+  top.add(M(new THREE.CylinderGeometry(0.06, 0.055, 0.2, 12), MAT.mic, [0, 0.1, 0]));
+  top.add(M(new THREE.CylinderGeometry(0.063, 0.063, 0.035, 12), MAT.bossPink, [0, 0.12, 0]));
+  top.add(M(new THREE.CylinderGeometry(0.066, 0.062, 0.13, 12), MAT.bossGrille, [0, 0.26, 0]));
+  top.add(M(new THREE.SphereGeometry(0.066, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), MAT.bossGrille, [0, 0.325, 0]));
+  for (const y of [0.22, 0.26, 0.3]) top.add(M(new THREE.TorusGeometry(0.066, 0.004, 4, 16), MAT.mic, [0, y, 0], [Math.PI / 2, 0, 0]));
+  const light = new THREE.MeshStandardMaterial({ name: 'piloto', color: 0xff2244, emissive: 0xff0022, emissiveIntensity: 1.2 });
+  top.add(M(new THREE.SphereGeometry(0.018, 8, 6), light, [0, 0.06, 0.058]));
+  g.userData.light = light;
+  return g;
+}
+// Pone al jefe en postura de agarre y le cuelga el bastón del puño derecho (vertical y apoyado en el suelo en reposo)
+function attachBossStaff(g, parts) {
+  const fore = parts.foreR.parent ? parts.foreR : parts.armR;
+  parts.armR.rotation.x = BOSS_GRIP.arm; parts.armR.rotation.z += BOSS_GRIP.armZ; fore.rotation.x = BOSS_GRIP.fore;
+  parts.armR.userData.baseRZ = parts.armR.rotation.z;
+  g.updateMatrixWorld(true);
+  let staff = findPart(g, 'acc_jefe');
+  const holder = new THREE.Group(); holder.position.copy(BOSS_GRIP.fist);
+  fore.add(holder); holder.updateMatrixWorld(true);
+  holder.quaternion.copy(holder.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(g.getWorldQuaternion(new THREE.Quaternion())))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -BOSS_GRIP.tilt));
+  if (!staff) {
+    const grip = (holder.getWorldPosition(new THREE.Vector3()).y - g.getWorldPosition(new THREE.Vector3()).y) / g.scale.y / Math.cos(BOSS_GRIP.tilt);
+    staff = makeStaffMic(grip);
+    holder.add(staff);
+  }
+  parts.staff = staff;
+  parts.staffLight = staff.userData.light || findMaterial(staff, 'piloto');
+}
 const COSTUME_PART = { hero: 'heroe', radio: 'locutor' };
 
 function makeCharacterMesh(color, faceTex, kind = 'player', opts = {}) {
@@ -1868,11 +1979,12 @@ function makeCharacterMesh(color, faceTex, kind = 'player', opts = {}) {
   card.center.set(0.5, cutout ? 0.5 : 0.04);
   const cs = cutout ? 0.8 : kind === 'player' ? 0.64 : 0.58;
   card.scale.set(cs, cs, 1);
-  card.position.y = cutout ? 0.8 : 0.74;
+  card.position.y = cutout ? (kind === 'boss' ? 0.95 : 0.8) : 0.74;   // la recortada del jefe, algo más alta
   card.userData = { baseY: card.position.y, cutout };
   g.add(card);
 
   g.userData.parts = { body, legL, legR, armL, armR, foreL, foreR, card, cape, overFace };
+  if (kind === 'boss') { g.scale.setScalar(ENEMY_TYPES.boss.size); attachBossStaff(g, g.userData.parts); }
   G.disposables.push(skin, cardMat);
   return g;
 }
@@ -1889,7 +2001,15 @@ function animateCharacter(ent, dt) {
   const bob = ent.moving ? Math.abs(Math.sin(ent.anim)) * 0.04 : Math.sin(performance.now() / 400 + ent.startX) * 0.008;
   parts.body.position.y = (parts.body.userData.baseY ?? 0) + bob;
   if (parts.cape) parts.cape.rotation.x = parts.cape.userData.baseRX + (ent.moving ? 0.45 + Math.sin(ent.anim * 2) * 0.1 : Math.sin(performance.now() / 700) * 0.04);
-  ent.mesh.position.set(ent.x, 0, ent.y);
+  if (parts.staff) {
+    // El jefe lleva el bastón agarrado: el brazo apenas se balancea al andar y lo levanta al lanzar las bombas
+    const lift = ent.throwT > 0 ? Math.sin(Math.min(1, 1 - ent.throwT / BOSS_THROW_TIME) * Math.PI) * 1.3 : 0;
+    parts.armR.rotation.x = BOSS_GRIP.arm + swing * 0.15 - lift;
+    (parts.foreR.parent ? parts.foreR : parts.armR).rotation.x = BOSS_GRIP.fore + lift * 0.4;
+    if (parts.staffLight) parts.staffLight.emissiveIntensity = 0.8 + Math.sin(performance.now() / 160) * 0.5;
+  }
+  const off = ent.off || 0;   // el jefe: (x, y) es su casilla de arriba a la izquierda; el modelo va en el centro de las 4
+  ent.mesh.position.set(ent.x + off, 0, ent.y + off);
   ent.mesh.rotation.y = ent.angle;
   placeCard(ent.mesh, bob);
 }
@@ -2167,7 +2287,14 @@ function respawnPlayer() {
 /* ---------- Enemigos ---------- */
 function makeEnemy(e, cfg, face) {
   const mesh = makeCharacterMesh(cfg.color, face.tex, e.type, { cutout: face.cutout });
-  mesh.position.set(e.x, 0, e.y);
+  const off = ((cfg.size || 1) - 1) / 2;
+  mesh.position.set(e.x + off, 0, e.y + off);
+  if (e.type === 'boss') return {
+    type: e.type, cfg, mesh, x: e.x, y: e.y, cx: e.x, cy: e.y, tx: null, ty: null, dir: [0, 0], size: cfg.size, off,
+    startX: e.x, angle: 0, anim: 0, moving: false, idle: 1, speed: cfg.speed, hp: cfg.hp, hitT: 0, alive: true, deathT: 0,
+    passBombs: new Set(), activeBombs: 0, maxBombs: 4, range: 1, knownBombs: new Set(),
+    waveCd: 3, wave: new Set(), thrown: 0, throwT: 0,
+  };
   return {
     type: e.type, cfg, mesh, x: e.x, y: e.y, cx: e.x, cy: e.y, tx: null, ty: null, dir: [0, 0],
     startX: e.x, angle: Math.random() * 6, anim: 0, moving: false, idle: 0.6 + Math.random() * 0.6,
@@ -2339,27 +2466,207 @@ function updateEnemy(e, dt) {
   if (e.alive && P.alive && P.invuln <= 0 && P.shield <= 0 && Math.abs(P.x - e.x) < 0.62 && Math.abs(P.y - e.y) < 0.62) killPlayer();
 }
 
+/* ---------- Jefe final (2×2) ----------
+   Solo cabe por huecos de 2×2 casillas libres. Conoce todas las bombas (las suyas y las del jugador) y evita sus
+   explosiones con sus 4 casillas. Si tiene al jugador a 8 casillas o menos, levanta el bastón y lanza hasta
+   4 bombas (llama de 1 casilla) a casillas libres que están a 2 pasos de las suyas, así que la explosión no le
+   alcanza. Cuando han estallado todas, espera 10 s para la siguiente oleada. A veces una de ellas es de fogueo:
+   en vez de explotar, suelta una mejora. Las llamas (también las suyas) le quitan un punto de vida en cualquiera
+   de sus casillas; tocarle es morir. */
+const BOSS_WAVE_WAIT = 10, BOSS_THROW_TIME = 0.9, BOSS_FLIGHT = 0.55, BOSS_REACH = 8, BOSS_DUD_CHANCE = 0.35, BOSS_DUD_DELAY = 0.7;
+const BOSS_DUD_ITEMS = { bomb: 3, fire: 3, speed: 2, shield: 2, kick: 1, life: 1 };
+// Peligro de sus 4 casillas si se pone en (x, y): el mayor; Infinity si no cabe
+function bossDanger(e, x, y, physical = false) {
+  let d = 0;
+  for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+    const cx = x + dx, cy = y + dy;
+    if (tileAt(cx, cy) !== FLOOR) return Infinity;
+    const i = idx(cx, cy), b = G.bombAt[i];
+    if (b && !e.passBombs.has(b) && (physical || e.knownBombs.has(b))) return Infinity;
+    d = Math.max(d, G.danger[i]);
+  }
+  return d;
+}
+function bossBfs(e, isGoal, maxDepth, maxDanger) {
+  const W = G.W, start = idx(e.cx, e.cy), prev = G.bfsPrev, dist = G.bfsDist;
+  prev.fill(-1);
+  const q = [start]; prev[start] = start; dist[start] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], cx = c % W, cy = (c / W) | 0;
+    if (c !== start && isGoal(cx, cy)) {
+      let n = c;
+      while (prev[n] !== start) n = prev[n];
+      return { x: n % W, y: (n / W) | 0, len: dist[c] };
+    }
+    if (dist[c] >= maxDepth) continue;
+    for (const [dx, dy] of DIRS) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= W - 1 || ny >= G.H - 1) continue;
+      const n = idx(nx, ny);
+      if (prev[n] !== -1 || bossDanger(e, nx, ny) > maxDanger) continue;
+      prev[n] = c; dist[n] = dist[c] + 1; q.push(n);
+    }
+  }
+  return null;
+}
+// Pasos (sin contar esquinas) de la casilla (x, y) a las 4 del jefe con esquina en (bx, by)
+const bossDist = (bx, by, x, y) => Math.max(0, bx - x, x - bx - 1) + Math.max(0, by - y, y - by - 1);
+
+function bossThinkDanger(e) {
+  e.knownBombs.clear();
+  for (const b of G.bombs) e.knownBombs.add(b);       // el jefe las ve todas
+  computeDanger(e);
+  for (const t of G.thrown) for (const i of blastTiles(t.x, t.y, 1)) G.danger[i] = Math.max(G.danger[i], 1); // las que van por el aire
+}
+function chooseNextBoss(e) {
+  let step = null;
+  const P = G.player;
+  // 1) Apartarse si alguna de sus casillas está en peligro
+  if (bossDanger(e, e.cx, e.cy) > 0) step = bossBfs(e, (x, y) => bossDanger(e, x, y) === 0, 16, 1);
+  // 2) Ir a por el jugador si está cerca (hasta tenerlo debajo)
+  if (!step && P.alive) {
+    const px = Math.round(P.x), py = Math.round(P.y);
+    const d = bossDist(e.cx, e.cy, px, py);
+    if (d === 0) { e.tx = null; e.idle = 0.3; return; }   // ya lo tiene debajo
+    if (d <= 12) step = bossBfs(e, (x, y) => bossDist(x, y, px, py) === 0, 20, 0);
+  }
+  // 3) Pasear por donde quepa
+  if (!step) {
+    const opts = DIRS.filter(([dx, dy]) => bossDanger(e, e.cx + dx, e.cy + dy) === 0);
+    if (opts.length) {
+      const fwd = opts.find(([dx, dy]) => dx === e.dir[0] && dy === e.dir[1]);
+      const nonBack = opts.filter(([dx, dy]) => !(dx === -e.dir[0] && dy === -e.dir[1]));
+      const pool = nonBack.length ? nonBack : opts;
+      const pick = fwd && Math.random() < 0.75 ? fwd : pool[Math.floor(Math.random() * pool.length)];
+      step = { x: e.cx + pick[0], y: e.cy + pick[1] };
+    }
+  }
+  if (step) { e.tx = step.x; e.ty = step.y; e.dir = [step.x - e.cx, step.y - e.cy]; }
+  else { e.tx = null; e.idle = 0.3; }
+}
+// Lanza la oleada si puede: casillas libres a 2 pasos, las más cercanas al jugador
+function tryBossWave(e) {
+  const P = G.player;
+  if (e.waveCd > 0 || e.wave.size || e.thrown || !P.alive || e.tx !== null) return false;
+  const px = Math.round(P.x), py = Math.round(P.y);
+  if (bossDist(e.cx, e.cy, px, py) > BOSS_REACH || bossDanger(e, e.cx, e.cy) > 0) return false;
+  const cand = [];
+  for (let y = e.cy - 2; y <= e.cy + 3; y++) for (let x = e.cx - 2; x <= e.cx + 3; x++) {
+    if (bossDist(e.cx, e.cy, x, y) !== 2 || tileAt(x, y) !== FLOOR || G.bombAt[idx(x, y)]) continue;
+    if (G.enemies.some(o => o !== e && occupies(o, x, y))) continue;
+    cand.push({ x, y, d: Math.abs(x - px) + Math.abs(y - py) + Math.random() * 2.5 });
+  }
+  if (!cand.length) { e.waveCd = 1; return false; }
+  cand.sort((a, b) => a.d - b.d);
+  const picks = cand.slice(0, 4), dud = Math.random() < BOSS_DUD_CHANCE ? Math.floor(Math.random() * picks.length) : -1;
+  e.throwT = BOSS_THROW_TIME; e.idle = BOSS_THROW_TIME + 0.2;
+  e.angle = Math.atan2(px - (e.x + e.off), py - (e.y + e.off));   // mira al jugador
+  picks.forEach((t, k) => {
+    const mesh = makeBombMesh(); mesh.visible = false; G.board.add(mesh);
+    G.thrown.push({ owner: e, x: t.x, y: t.y, dud: k === dud, t: -(0.3 + k * 0.1), mesh });
+    e.thrown++;
+  });
+  Sfx.kick();
+  return true;
+}
+// Bombas en el aire: salen del micrófono y caen en su casilla; allí pasan a ser bombas normales
+function updateThrown(dt) {
+  for (let n = G.thrown.length - 1; n >= 0; n--) {
+    const t = G.thrown[n], e = t.owner;
+    t.t += dt;
+    if (t.t < 0) continue;
+    const k = Math.min(1, t.t / BOSS_FLIGHT);
+    const fx = e.x + e.off + 0.25, fy = e.y + e.off;
+    t.mesh.visible = true;
+    t.mesh.position.set(fx + (t.x - fx) * k, 2.9 * (1 - k) + Math.sin(k * Math.PI) * 1.6, fy + (t.y - fy) * k);
+    t.mesh.rotation.x += dt * 9;
+    if (k < 1) continue;
+    G.board.remove(t.mesh);
+    G.thrown.splice(n, 1);
+    e.thrown--;
+    const b = placeBombAt(e, t.x, t.y);
+    if (b) {
+      b.mesh.scale.setScalar(1); b.dud = t.dud;
+      e.wave.add(b);
+      Sfx.place();
+    }
+    if (!e.thrown && !e.wave.size) e.waveCd = BOSS_WAVE_WAIT;   // no cayó ninguna
+  }
+}
+// Bomba de fogueo: se apaga con una nube y deja una mejora
+function fizzle(b) {
+  removeBomb(b);
+  for (let n = 0; n < 5; n++) spawnDebris(b.x, b.y);
+  const i = idx(b.x, b.y);
+  if (!G.items.has(i) && G.grid[i] === FLOOR) {
+    const total = Object.values(BOSS_DUD_ITEMS).reduce((a, w) => a + w, 0);
+    let r = Math.random() * total, type = 'bomb';
+    for (const [k, w] of Object.entries(BOSS_DUD_ITEMS)) if ((r -= w) < 0) { type = k; break; }
+    const mesh = makeItemMesh(type);
+    mesh.position.set(b.x, 0, b.y); mesh.scale.setScalar(0.01);
+    G.board.add(mesh);
+    G.items.set(i, { type, x: b.x, y: b.y, mesh, revealed: true, revealT: 0, locked: false });
+    popup(`${ic(ITEM_TYPES[type].icon)} ¡Fogueo! ${esc(ITEM_TYPES[type].name)}`);
+  }
+  Sfx.reveal();
+}
+function updateBoss(e, dt) {
+  bossThinkDanger(e);
+  if (e.hitT > 0) { e.hitT -= dt; e.mesh.visible = e.hitT <= 0 || Math.floor(e.hitT * 12) % 2 === 0; }
+  if (!e.wave.size && !e.thrown) e.waveCd -= dt;
+  if (e.throwT > 0) e.throwT = Math.max(0, e.throwT - dt);
+  let dist = e.speed * dt, moved = 0;
+  if (e.idle > 0) { e.idle -= dt; dist = 0; }
+  for (let guard = 0; dist > 1e-6 && guard < 4; guard++) {
+    if (e.tx === null) {
+      if (tryBossWave(e)) break;   // en cada casilla, antes de seguir: ¿lanza?
+      chooseNextBoss(e); if (e.tx === null) break;
+    }
+    // Si el destino se ha bloqueado (una bomba, un bloque), volver a la casilla anterior
+    if ((e.tx !== e.cx || e.ty !== e.cy) && bossDanger(e, e.tx, e.ty, true) === Infinity) {
+      e.tx = e.cx; e.ty = e.cy; e.dir = [-e.dir[0], -e.dir[1]];
+    }
+    const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy);
+    if (d <= dist) { e.x = e.cx = e.tx; e.y = e.cy = e.ty; e.tx = null; dist -= d; moved += d; }
+    else { e.x += dx / d * dist; e.y += dy / d * dist; moved += dist; dist = 0; }
+  }
+  e.moving = moved > 1e-4;
+  if (e.moving) turnTowards(e, e.dir[0], e.dir[1], dt);
+  for (const b of e.passBombs) if (!enemyCells(e).some(([x, y]) => x === b.x && y === b.y)) e.passBombs.delete(b);
+  animateCharacter(e, dt);
+  // Llamas en cualquiera de sus casillas
+  if (e.hitT <= 0 && enemyCells(e).some(([x, y]) => G.flames.has(idx(x, y)))) hitEnemy(e);
+  // Contacto con el jugador
+  const P = G.player, h = e.size / 2;
+  if (e.alive && P.alive && P.invuln <= 0 && P.shield <= 0 && Math.abs(P.x - (e.x + e.off)) < h + 0.12 && Math.abs(P.y - (e.y + e.off)) < h + 0.12) killPlayer();
+}
+
 function hitEnemy(e) {
   e.hp--;
-  if (e.hp > 0) { e.hitT = 1.2; Sfx.hit(); return; }
+  if (e.hp > 0) { e.hitT = 1.2; Sfx.hit(); if (e.type === 'boss') updateHud(); return; }
   e.alive = false; e.deathT = 0; e.mesh.visible = true;
   G.enemies.splice(G.enemies.indexOf(e), 1);
   G.dying.push(e);
   G.score += e.cfg.points;
-  for (let n = 0; n < 6; n++) spawnDebris(Math.round(e.x), Math.round(e.y));
+  for (const [x, y] of enemyCells(e)) for (let n = 0; n < 6; n++) spawnDebris(x, y);
+  if (e.type === 'boss') { G.shake = Math.min(0.4, G.shake + 0.3); toast(`¡Has derrotado a ${esc(e.cfg.name)}!`); }
   popup(`${ic('boom')} ${esc(e.cfg.name)} +${e.cfg.points}`);
   Sfx.enemyDie();
   updateHud();
 }
 
 function updateEnemies(dt) {
-  for (const e of [...G.enemies]) { updateEnemySight(e); computeDanger(e); updateEnemy(e, dt); }
+  for (const e of [...G.enemies]) {
+    if (e.type === 'boss') { updateBoss(e, dt); continue; }
+    updateEnemySight(e); computeDanger(e); updateEnemy(e, dt);
+  }
+  updateThrown(dt);
   for (let n = G.dying.length - 1; n >= 0; n--) {
     const e = G.dying[n];
     e.deathT += dt;
     e.mesh.rotation.x = Math.min(Math.PI / 2, e.deathT * 6);
     e.mesh.position.y = Math.sin(Math.min(1, e.deathT * 2) * Math.PI) * 0.4;
-    e.mesh.scale.setScalar(Math.max(0.01, 1 - Math.max(0, e.deathT - 0.4) * 2.5));
+    e.mesh.scale.setScalar((e.size || 1) * Math.max(0.01, 1 - Math.max(0, e.deathT - 0.4) * 2.5));
     if (e.deathT > 0.8) { G.board.remove(e.mesh); G.dying.splice(n, 1); }
   }
 }
@@ -2380,6 +2687,19 @@ function placeBomb() {
 }
 
 // Pone una bomba de 'owner' (jugador o enemigo) en (x, y). Quien esté en esa casilla puede salir de ella.
+// Casillas que ocupa un personaje (el jefe, 4; mientras se mueve, las que más cubre)
+function enemyCells(e) {
+  const n = e.size || 1, x0 = Math.round(e.x), y0 = Math.round(e.y), out = [];
+  for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) out.push([x0 + dx, y0 + dy]);
+  return out;
+}
+// ¿Toca la casilla (x, y)? Incluye las que pisa a medias mientras va de una a otra
+function occupies(ent, x, y) {
+  const n = ent.size || 1;
+  if (n === 1) return Math.round(ent.x) === x && Math.round(ent.y) === y;
+  return x >= Math.floor(ent.x + 0.02) && x <= Math.ceil(ent.x - 0.02) + n - 1 && y >= Math.floor(ent.y + 0.02) && y <= Math.ceil(ent.y - 0.02) + n - 1;
+}
+
 function placeBombAt(owner, x, y) {
   const i = idx(x, y);
   if (owner.activeBombs >= owner.maxBombs || G.bombAt[i] || G.grid[i] !== FLOOR) return null;
@@ -2392,11 +2712,13 @@ function placeBombAt(owner, x, y) {
   owner.activeBombs++;
   owner.knownBombs?.add(b); // un enemigo sabe dónde ha puesto su bomba
   for (const ent of [G.player, ...G.enemies])
-    if (Math.round(ent.x) === x && Math.round(ent.y) === y) ent.passBombs.add(b);
+    if (occupies(ent, x, y)) ent.passBombs.add(b);
   return b;
 }
 
 function removeBomb(b) {
+  // Oleada del jefe: cuando no queda ninguna de sus bombas, espera 10 s para la siguiente
+  if (b.owner.wave?.delete(b) && !b.owner.wave.size && !b.owner.thrown) b.owner.waveCd = BOSS_WAVE_WAIT;
   G.bombs.splice(G.bombs.indexOf(b), 1);
   G.bombAt[idx(b.x, b.y)] = null;
   G.board.remove(b.mesh);
@@ -2410,7 +2732,7 @@ function bombCanEnter(x, y) {
   if (tileAt(x, y) !== FLOOR || G.bombAt[idx(x, y)]) return false;
   const P = G.player;
   if (P.alive && Math.round(P.x) === x && Math.round(P.y) === y) return false;
-  return !G.enemies.some(e => Math.round(e.x) === x && Math.round(e.y) === y);
+  return !G.enemies.some(e => occupies(e, x, y));
 }
 function kickBomb(b, dx, dy) {
   if (!bombCanEnter(b.x + dx, b.y + dy)) return;
@@ -2491,10 +2813,11 @@ function updateWorld(dt) {
     b.t -= dt;
     if (b.slide) slideBomb(b, dt);
     b.mesh.position.set(b.fx, 0, b.fy);
-    if (b.t <= 0 || G.flames.has(idx(b.x, b.y))) {
+    if (G.flames.has(idx(b.x, b.y)) || (b.t <= 0 && !b.dud)) {
       b.fx = b.x; b.fy = b.y; b.slide = null;
       explode(b); continue;
     }
+    if (b.dud && b.t <= -BOSS_DUD_DELAY) { b.fx = b.x; b.fy = b.y; b.slide = null; fizzle(b); continue; }
     const u = b.mesh.userData, grow = Math.min(1, b.mesh.scale.x + dt * 6);
     const urgency = 1 - b.t / b.total;
     const pulse = 1 + Math.sin(performance.now() / (120 - urgency * 80)) * (0.05 + urgency * 0.07);
@@ -2800,6 +3123,9 @@ function updateHud(force) {
   set('hScore', String(G.score));
   set('hEnemies', String(G.enemies.length));
   $('#cEnemies').classList.toggle('hide', !G.L.enemies.length);
+  const boss = G.enemies.find(e => e.type === 'boss');
+  set('hBoss', boss ? `${boss.hp}/${boss.cfg.hp}` : '');
+  $('#cBoss').classList.toggle('hide', !boss);
   const powers = (P.canKick ? ic('boot') : '') + (P.wallPass ? ic('ghost') : '') + (P.shield > 0 ? `${ic('shield')}${Math.ceil(P.shield)}` : '');
   set('hPowers', powers, true);
   $('#cPowers').classList.toggle('hide', !powers);
@@ -2911,7 +3237,10 @@ function drawLevelPreview(cv, L) {
     x.beginPath(); x.arc(px, py, c * 0.36, 0, Math.PI * 2); x.lineWidth = c * 0.14; x.strokeStyle = '#4cc9f0'; x.stroke();
   }
   for (const it of L.items || []) if (open(it)) dot(it, ITEM_TYPES[it.type]?.color || '#fff', 0.18);
-  for (const e of L.enemies || []) dot(e, L.skins?.enemies?.[e.type]?.color || ENEMY_TYPES[e.type]?.color || '#e76f51', 0.34);
+  for (const e of L.enemies || []) {
+    const col = L.skins?.enemies?.[e.type]?.color || ENEMY_TYPES[e.type]?.color || '#e76f51';
+    if (e.type === 'boss') dot({ x: e.x + 0.5, y: e.y + 0.5 }, col, 0.8); else dot(e, col, 0.34);
+  }
   dot(L.player, L.skins?.player?.color || PLAYER_COLOR, 0.38);
 }
 async function refreshCarousel() {

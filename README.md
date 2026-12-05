@@ -42,8 +42,8 @@ Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (E
 
 ## Paquete incluido: «Temporada 1»
 
-Diez niveles integrados en `juego.html` (`BUILTIN_PACK`, ids `builtin-fb01` … `builtin-fb10`), de dificultad creciente.
-El tiempo necesario estimado va apretando cada vez más el límite (del 37 % al 80 %):
+Once niveles integrados en `juego.html` (`BUILTIN_PACK`, ids `builtin-fb01` … `builtin-fb11`): diez de dificultad creciente
+y uno extra con el jefe final. El tiempo necesario estimado va apretando cada vez más el límite (del 37 % al 80 %):
 
 | Nº | Nivel | Tamaño | Enemigos | Vidas | Tiempo necesario / límite | Dificultad |
 |---|---|---|---|---|---|---|
@@ -57,6 +57,11 @@ El tiempo necesario estimado va apretando cada vez más el límite (del 37 % al 
 | 8 | Guerra de flames | 19×13 | 1 Opinólogo, 3 Spoilers rápidos, 2 Trolls | 3 | 3:56 / 5:30 | 59 |
 | 9 | El algoritmo | 19×15 | 2 Opinólogos, 2 Spoilers y 2 Trolls más rápidos | 3 | 3:29 / 4:30 | 64 |
 | 10 | Final de temporada | 21×15 | 4 Spoilers y 2 Trolls, aún más rápidos | 3 | 4:09 / 5:10 | 70 |
+| 11 | Maximus Influencer (extra) | 25×17 | el jefe, 1 Opinólogo, 2 Spoilers, 2 Trolls | 3 | 5:05 / 6:20 | 74 |
+
+El nivel extra es más grande: una arena central abierta, con cuatro columnas para cubrirse, donde el jefe se mueve a
+gusto, y una franja estrecha en el borde (pilares cada dos casillas y muchos bloques) por la que casi no cabe. Ahí están
+los esbirros, las mejoras, la llave y la salida.
 
 Los dos primeros se ganan eliminando a los enemigos y llegando a la salida; desde el tercero hace falta también la llave.
 Cada vez hay menos mejoras escondidas.
@@ -139,6 +144,23 @@ bloques. Bloqueada (mientras quedan enemigos) se ve semitransparente y sin brill
 Los enemigos no saben dónde están las bombas: solo se apartan de las que ven. Ven una bomba si está en su campo de visión
 (120°, hacia donde miran), a menos de 10 casillas y sin muros ni bloques en medio; también las suyas y aquellas con las que
 se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evitan siempre.
+
+### Jefe final: Maximus Influencer (`boss`)
+
+- Ocupa **2×2 casillas** (en el nivel, `x`/`y` es la de arriba a la izquierda) y solo se mueve por huecos de 2×2 libres.
+  Es el mismo cuerpo que los demás al doble, con un micrófono de podcast montado en un bastón que agarra con la mano
+  derecha (en reposo, apoyado en el suelo). Su cara también va al doble: se dibuja a 512 px y la imagen se amplía con
+  interpolación de calidad y un leve desenfoque para que no se vea pixelada; la recortada va algo más alta.
+- Aguanta **20 bombazos**: le quita un punto cualquier llama en cualquiera de sus casillas, con 1,2 s de parpadeo
+  entre golpe y golpe. La vida que le queda sale en el marcador. Tocarle es morir.
+- Va a la **mitad de la velocidad inicial del jugador** (1,7 con las reglas por defecto), salvo que el nivel le fije otra.
+- Si tiene al jugador a 8 casillas o menos, levanta el bastón y **lanza hasta 4 bombas** (del tamaño normal, llama de
+  1 casilla) a casillas libres que están a 2 pasos de las suyas, las más cercanas al jugador: su explosión no le alcanza.
+  Cuando han estallado todas, espera **10 s** para la siguiente oleada.
+- **Bombas de fogueo**: en un 35 % de las oleadas, una de sus bombas no explota y suelta una mejora (+1 bomba,
+  +1 alcance, velocidad, escudo, patada o vida extra).
+- Conoce todas las bombas (las suyas, también las que van por el aire, y las del jugador) y se aparta de sus
+  explosiones con sus 4 casillas: sus propias bombas sí le harían daño, pero no se mete en ellas.
 
 ## Personajes
 

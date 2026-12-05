@@ -37,6 +37,9 @@ El juego (y la vista 3D del editor) los carga al arrancar.
   El resto se queda como está: material `ropa`, con una textura de paleta (32 × 32 px, 16 colores en cuadros de 8 px).
 - Accesorios: el juego deja solo el que toca y quita los demás.
   - `acc_troll`: mochila bomba del Troll (dentro de `cuerpo`, para que bote con él).
+  - `acc_jefe`: bastón con micrófono de podcast del jefe final. El modelo no lo trae: lo hace el juego (`makeStaffMic`)
+    y lo cuelga del puño de `antebrazoD`. Si se añade aquí una pieza con ese nombre, se usa esa (con el origen en el puño).
+    El jefe es este mismo personaje escalado al doble.
   - `acc_opinologo_cara` (antena con chispa) y `acc_spoiler_cara` (cuernos): van **encima de la cara**. Todo lo que se
     llame `acc_…_cara` o `traje_…_cara` lo coloca el juego en cada momento en el borde de arriba de la tarjeta (o de la
     cara recortada), mirando a la cámara como ella. Su origen es ese borde: en el modelo están a la altura de la tarjeta.
