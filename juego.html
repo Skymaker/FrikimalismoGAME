@@ -2707,6 +2707,9 @@ async function startMarker(source = null) {
 function buildMarkerController(Controller, targets, source) {
   if (AR.controller) { AR.controller.stopProcessVideo(); AR.controller.dispose?.(); }
   const iw = source.videoWidth || source.width, ih = source.videoHeight || source.height;
+  // MindAR copia cada fotograma con drawImage(input, 0, 0, input.width, input.height): en un <video> esos son
+  // los atributos width/height (0 si no se ponen), así que sin esto el detector solo ve fotogramas vacíos
+  if (source.videoWidth) { source.width = iw; source.height = ih; }
   AR.controller = new Controller({ inputWidth: iw, inputHeight: ih, maxTrack: 1, onUpdate: onMarkerUpdate });
   // addImageTargetsFromBuffer puede quedarse con el buffer: se le pasa una copia
   const { dimensions } = AR.controller.addImageTargetsFromBuffer(targets.slice(0));
