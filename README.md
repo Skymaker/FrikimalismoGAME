@@ -7,6 +7,7 @@ Cada archivo HTML lleva su CSS y JS embebidos; Three.js se carga desde CDN.
 
 - `juego.html` — el juego.
 - `editor.html` — editor de niveles: mapa 2D, vista previa 3D, reglas, aspecto (imágenes y modelos `.glb`) y gestor de assets.
+- `modelos/` — todos los modelos 3D (`.glb`) para retocarlos en Blender: personaje, bomba, llama, muro, bloque, objeto y salida. Ver [modelos/LEEME.md](modelos/LEEME.md).
 
 ## Probar en local
 

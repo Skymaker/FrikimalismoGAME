@@ -1,0 +1,62 @@
+# Modelos 3D de Frikibomber
+
+Todos los modelos 3D del juego están en esta carpeta, en formato `.glb`.
+Se pueden abrir y retocar en Blender (*Archivo → Importar → glTF 2.0*) y volver a guardar con
+*Archivo → Exportar → glTF 2.0*, formato **glTF Binary (.glb)** y el mismo nombre de archivo.
+El juego (y la vista 3D del editor) los carga al arrancar.
+
+| Archivo          | Qué es                                                        |
+|------------------|---------------------------------------------------------------|
+| `personaje.glb`  | Jugador y enemigos (con todos los accesorios y trajes)        |
+| `bomba.glb`      | Bomba                                                         |
+| `llama.glb`      | Un trozo de explosión (una casilla)                           |
+| `muro.glb`       | Muro fijo                                                     |
+| `bloque.glb`     | Bloque que se rompe                                           |
+| `objeto.glb`     | Ficha de los objetos (monedas, mejoras, llave…)               |
+| `salida.glb`     | Puerta de salida (marco y panel)                              |
+
+## Reglas generales
+
+- **1 unidad = 1 casilla.** El origen es el centro de la casilla, a ras de suelo (salvo `objeto.glb`, ver abajo).
+- **El frente del personaje mira hacia +Z** (en Blender, hacia −Y; el exportador lo convierte solo).
+- Se pueden cambiar formas, colores, texturas y añadir piezas libremente.
+- **Hay que respetar los nombres** de las piezas y materiales que aparecen abajo: el juego los busca para animarlos
+  o cambiarlos. Mayúsculas, minúsculas y sufijos como `.001` dan igual.
+- Si falta un archivo o no se puede cargar, el juego usa su versión integrada (la original).
+- Se pueden recuperar los originales desde el historial de git.
+
+## Nombres que usa el juego
+
+### personaje.glb
+- Piezas animadas: `cuerpo` (sube y baja al andar), `piernaI`, `piernaD`, `brazoI`, `brazoD` (giran en su eje X).
+  Conviene que el origen de piernas y brazos esté en la cadera y el hombro.
+- Material **`piel`**: se pinta con el color de cada personaje. El resto de materiales se queda como está.
+- Accesorios: el juego deja solo el que toca y quita los demás.
+  - `acc_opinologo`, `acc_spoiler`, `acc_troll`: accesorio de cada enemigo (dentro de `cuerpo`, para que bote con él).
+  - `traje_heroe`: traje de superhéroe. Su `capa` ondea al andar.
+  - `traje_locutor`: traje de locutor. `traje_locutor_micro` es el micrófono, colgado de `brazoD` para que se mueva con la mano.
+  - Cualquier pieza nueva cuyo nombre empiece por `traje_heroe_…` o `acc_troll_…` (por ejemplo) se trata igual.
+- La cara (tarjeta o recortada) la pone el juego encima: no forma parte del modelo.
+
+### bomba.glb
+- `bola`: rueda al darle una patada. `chispa`: parpadea. El juego escala la bomba entera al latir.
+
+### llama.glb
+- Ocupa una casilla (1 × 1 × 1) centrada en el origen; el juego la estira y la encoge.
+
+### muro.glb y bloque.glb
+- Material `muro` / `bloque`: si un nivel usa una imagen propia para muros o bloques, sustituye a ese material
+  (si ninguno se llama así, a todos).
+
+### objeto.glb
+- Ficha centrada en el origen (el juego la levanta y la hace girar).
+- Material `cara`: el juego pone el dibujo de cada objeto. Material `borde`: se pinta del color de cada objeto.
+
+### salida.glb
+- Pieza `panel`: muestra la puerta cerrada o abierta (gira cuando se abre). El resto (`marco_salida`) es decorado.
+
+## Lo que no está aquí
+
+El suelo y la base (dependen del tamaño de cada nivel), las caras, la burbuja del escudo, el rayo de la salida
+y las partículas se generan con código en `juego.html`.
+Los objetos y la salida de un nivel concreto se pueden cambiar además desde el editor (Aspecto → modelo `.glb`).

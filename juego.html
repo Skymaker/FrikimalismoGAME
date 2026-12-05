@@ -948,9 +948,14 @@ function makeItemMesh(type) {
   const g = new THREE.Group(), spin = new THREE.Group();
   if (look.model) { spin.add(look.model.clone(true)); spin.userData.baseY = 0.1; }
   else {
-    for (const [geo, mat] of [[GEO.tokenFront, look.face], [GEO.tokenBack, look.face], [GEO.tokenRim, look.rim]]) {
-      const m = new THREE.Mesh(geo, mat); m.castShadow = true; spin.add(m);
-    }
+    // Ficha de modelos/objeto.glb: el material 'cara' lleva el dibujo de cada tipo y 'borde' su color
+    const t = MODELS.objeto.clone(true);
+    t.traverse(o => {
+      if (!o.isMesh) return;
+      const n = normName(o.material.name);
+      if (n === 'cara') o.material = look.face; else if (n === 'borde') o.material = look.rim;
+    });
+    spin.add(t);
     spin.userData.baseY = 0.42;
   }
   spin.position.y = spin.userData.baseY;
@@ -997,16 +1002,16 @@ const EXIT_TEX = {
 iconsReady.then(() => { drawClosedExit(EXIT_TEX.closed.image.getContext('2d')); EXIT_TEX.closed.needsUpdate = true; });
 
 function makeExitMesh(look) {
-  const g = new THREE.Group();
-  const frame = new THREE.Mesh(GEO.exitFrame, MAT.exitFrame);
-  frame.position.y = 0.04; frame.castShadow = frame.receiveShadow = true;
+  // Marco y panel de modelos/salida.glb: el panel ('panel') muestra cerrada/abierta y gira al abrirse
+  const g = MODELS.salida.clone(true);
   // Con imagen propia, "cerrada" = imagen oscurecida
   const panelMat = new THREE.MeshBasicMaterial({ map: look.tex || EXIT_TEX.closed, color: look.tex ? 0x555555 : 0xffffff });
-  const panel = new THREE.Mesh(GEO.exitPanel, panelMat);
-  panel.position.y = 0.085;
+  let panel = findPart(g, 'panel');
+  if (panel?.isMesh) panel.material = panelMat;
+  else { panel = new THREE.Mesh(GEO.exitPanel, panelMat); panel.position.y = 0.085; g.add(panel); }
   const beam = new THREE.Mesh(GEO.beam, MAT.beam);
   beam.visible = false;
-  g.add(frame, panel, beam);
+  g.add(beam);
   if (look.model) { const m = look.model.clone(true); m.position.y = 0.08; g.add(m); g.userData.model = m; }
   g.userData = { ...g.userData, panel, panelMat, beam, custom: !!look.tex };
   return g;
@@ -1110,28 +1115,28 @@ async function startLevel(raw, opts = {}) {
   G.disposables = [slab.geometry, floor.geometry, floor.material, floorMap, ...looks.disp];
 
   /* Muros fijos (instanciados) */
-  const wallMat = wallImg ? new THREE.MeshStandardMaterial({ map: imageTexture(wallImg), roughness: .8 }) : MAT.wall;
-  const nWalls = G.grid.reduce((n, t) => n + (t === WALL), 0);
-  const walls = new THREE.InstancedMesh(GEO.wall, wallMat, nWalls);
-  const m4 = new THREE.Matrix4();
-  let k = 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
-    if (G.grid[idx(x, y)] === WALL) walls.setMatrixAt(k++, m4.makeTranslation(x, 0.45, y));
-  walls.castShadow = walls.receiveShadow = true;
-  board.add(walls);
-  if (wallImg) G.disposables.push(wallMat, wallMat.map);
+  /* Muros fijos (modelos/muro.glb, instanciado). Una imagen propia sustituye al material 'muro' */
+  let wallTpl = MODELS.muro;
+  if (wallImg) {
+    const wallMat = new THREE.MeshStandardMaterial({ map: imageTexture(wallImg), roughness: .8 });
+    wallTpl = wallTpl.clone(true); swapMaterial(wallTpl, 'muro', wallMat);
+    G.disposables.push(wallMat, wallMat.map);
+  }
+  const wallCells = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G.grid[idx(x, y)] === WALL) wallCells.push([x, y]);
+  if (wallCells.length) board.add(...instancedModel(wallTpl, wallCells, G.disposables));
 
-  /* Bloques destructibles */
-  const crateMat = crateImg ? new THREE.MeshStandardMaterial({ map: imageTexture(crateImg), roughness: .8 })
-                            : new THREE.MeshStandardMaterial({ map: crateDefaultTex, roughness: .8 });
-  G.crateMat = crateMat;
-  G.disposables.push(crateMat);
-  if (crateImg) G.disposables.push(crateMat.map);
+  /* Bloques destructibles (modelos/bloque.glb). Una imagen propia sustituye al material 'bloque' */
+  let crateTpl = MODELS.bloque;
+  if (crateImg) {
+    const crateMat = new THREE.MeshStandardMaterial({ map: imageTexture(crateImg), roughness: .8 });
+    crateTpl = crateTpl.clone(true); swapMaterial(crateTpl, 'bloque', crateMat);
+    G.disposables.push(crateMat, crateMat.map);
+  }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G.grid[idx(x, y)] === CRATE) {
-    const m = new THREE.Mesh(GEO.crate, crateMat);
-    m.position.set(x, 0.39, y);
+    const m = crateTpl.clone(true);
+    m.position.set(x, 0, y);
     m.rotation.y = (((x * 7 + y * 13) % 5) - 2) * 0.03;
-    m.castShadow = m.receiveShadow = true;
     board.add(m);
     G.crates.set(idx(x, y), m);
   }
@@ -1221,7 +1226,7 @@ MAT.cape = new THREE.MeshStandardMaterial({ color: 0xd61f8c, roughness: .6, side
 MAT.mic = new THREE.MeshStandardMaterial({ color: 0x3d3d55, roughness: .3, metalness: .6, flatShading: true });
 const EMBLEM = {}; // texturas de chapa del pecho (compartidas)
 function emblemMat(kind) {
-  return EMBLEM[kind] ??= new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, x => {
+  return EMBLEM[kind] ??= new THREE.MeshBasicMaterial({ name: kind === 'radio' ? 'emblema_fm' : 'emblema_f', map: canvasTex(128, 128, x => {
     x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fillStyle = kind === 'radio' ? '#d61f8c' : '#fff'; x.fill();
     x.lineWidth = 9; x.strokeStyle = kind === 'radio' ? '#fff' : '#d61f8c'; x.beginPath(); x.arc(64, 64, 56, 0, 7); x.stroke();
     x.fillStyle = kind === 'radio' ? '#fff' : '#1d1d2e'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -1230,55 +1235,150 @@ function emblemMat(kind) {
   }) });
 }
 
+/* =====================================================================
+   MODELOS 3D EDITABLES (carpeta modelos/)
+   Cada modelo es un .glb en modelos/<nombre>.glb que se puede abrir y retocar en Blender (ver modelos/LEEME.md).
+   1 unidad = 1 casilla. El juego busca por nombre las piezas que anima y los materiales que cambia.
+   Si un archivo no se puede cargar (p. ej. abriendo el HTML como archivo local), se usa la versión hecha
+   con código de PROC_MODELS, que es también la que se exportó para crear los .glb.
+   ===================================================================== */
+const MODEL_NAMES = ['personaje', 'bomba', 'llama', 'muro', 'bloque', 'objeto', 'salida'];
+const MODELS = {};
+// Blender añade sufijos como «.001» al duplicar y el cargador quita los puntos: se ignoran al comparar
+const normName = s => String(s || '').toLowerCase().replace(/[._]?\d+$/, '');
+function findPart(root, name) {
+  let r = null;
+  root.traverse(o => { if (!r && normName(o.name) === name) r = o; });
+  return r;
+}
+// Cambia los materiales llamados 'name' (o todos, si ninguno se llama así) por 'mat'
+function swapMaterial(root, name, mat) {
+  let any = false;
+  root.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => normName(m.name) === name)) any = true; });
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (Array.isArray(o.material)) o.material = o.material.map(m => !any || normName(m.name) === name ? mat : m);
+    else if (!any || normName(o.material.name) === name) o.material = mat;
+  });
+}
+function findMaterial(root, name) {
+  let r = null;
+  root.traverse(o => { if (!r && o.isMesh) r = [].concat(o.material).find(m => normName(m.name) === name) || null; });
+  return r;
+}
+
+const PROC_MODELS = (() => {
+  const mesh = (name, geo, mat, props = {}) => {
+    const m = new THREE.Mesh(geo, mat); m.name = name;
+    if (props.pos) m.position.set(...props.pos);
+    if (props.rot) m.rotation.set(...props.rot);
+    if (props.scale) Array.isArray(props.scale) ? m.scale.set(...props.scale) : m.scale.setScalar(props.scale);
+    return m;
+  };
+  const group = (name, ...kids) => { const g = new THREE.Group(); g.name = name; g.add(...kids); return g; };
+  const named = (mat, name) => (mat.name = name, mat);
+  named(MAT.wall, 'muro'); named(MAT.bomb, 'bomba'); named(MAT.fuse, 'mecha'); named(MAT.spark, 'chispa');
+  named(MAT.flameOuter, 'llama'); named(MAT.flameInner, 'nucleo'); named(MAT.exitFrame, 'marco');
+  named(MAT.dark, 'oscuro'); named(MAT.cape, 'capa'); named(MAT.mic, 'microfono');
+  const crate = new THREE.MeshStandardMaterial({ name: 'bloque', map: crateDefaultTex, roughness: .8 });
+  const token = new THREE.MeshStandardMaterial({ name: 'cara', color: 0xffffff, roughness: .45 });
+  const rim = new THREE.MeshStandardMaterial({ name: 'borde', color: 0xffd166, roughness: .35, metalness: .35 });
+  const panel = new THREE.MeshBasicMaterial({ name: 'panel', color: 0x5a1e2e });
+  const skin = new THREE.MeshStandardMaterial({ name: 'piel', color: 0xffffff, flatShading: true, roughness: .55 });
+  return {
+    muro: () => group('muro', mesh('muro_cubo', GEO.wall, MAT.wall, { pos: [0, 0.45, 0] })),
+    bloque: () => group('bloque', mesh('bloque_caja', GEO.crate, crate, { pos: [0, 0.39, 0] })),
+    bomba: () => group('bomba',
+      mesh('bola', GEO.bomb, MAT.bomb, { pos: [0, 0.33, 0] }),
+      mesh('mecha', GEO.fuse, MAT.fuse, { pos: [0.08, 0.68, 0], rot: [0, 0, -0.4] }),
+      mesh('chispa', GEO.spark, MAT.spark, { pos: [0.13, 0.77, 0] })),
+    llama: () => {
+      const outer = mesh('llama_fuera', GEO.flame, MAT.flameOuter);
+      outer.add(mesh('nucleo', GEO.flame, MAT.flameInner, { scale: [0.6, 0.7, 0.6] }));
+      return group('llama', outer);
+    },
+    objeto: () => group('objeto',
+      mesh('cara_delante', GEO.tokenFront, token), mesh('cara_detras', GEO.tokenBack, token), mesh('canto', GEO.tokenRim, rim)),
+    salida: () => group('salida',
+      mesh('marco_salida', GEO.exitFrame, MAT.exitFrame, { pos: [0, 0.04, 0] }),
+      mesh('panel', GEO.exitPanel, panel, { pos: [0, 0.085, 0] })),
+    personaje: () => {
+      const body = mesh('cuerpo', GEO.body, skin, { pos: [0, 0.5, 0] });
+      const armR = mesh('brazoD', GEO.arm, skin, { pos: [0.26, 0.64, 0], rot: [0, 0, 0.25] });
+      // Accesorios de cada enemigo y trajes del jugador: el juego deja solo el que toca (acc_<enemigo>, traje_<traje>…)
+      body.add(
+        group('acc_opinologo', (() => {
+          const a = mesh('antena', GEO.antenna, MAT.dark, { pos: [0, 0.3, -0.05], rot: [-0.4, 0, 0] });
+          a.add(mesh('antena_punta', GEO.antennaTip, MAT.spark, { pos: [0, 0.22, 0] }));
+          return a;
+        })()),
+        group('acc_spoiler', ...[-1, 1].map(s => mesh(s < 0 ? 'cuerno_izq' : 'cuerno_der', GEO.horn, MAT.dark, { pos: [0.13 * s, 0.33, 0], rot: [0, 0, -0.5 * s] }))),
+        group('acc_troll',
+          mesh('mochila_bomba', GEO.bomb, MAT.bomb, { pos: [0, 0.02, -0.22], scale: 0.45 }),
+          mesh('mochila_mecha', GEO.fuse, MAT.fuse, { pos: [0, 0.2, -0.24], scale: 0.7 })),
+        group('traje_heroe',
+          mesh('capa', GEO.cape, MAT.cape, { pos: [0, 0.24, -0.19], rot: [0.2, 0, 0] }),
+          mesh('emblema_heroe', GEO.emblem, emblemMat('hero'), { pos: [0, 0.06, 0.205] })),
+        group('traje_locutor', mesh('emblema_locutor', GEO.emblem, emblemMat('radio'), { pos: [0, 0.06, 0.205] })));
+      const mic = mesh('microfono_palo', GEO.micStick, MAT.mic, { pos: [0, -0.2, 0.06], rot: [1.2, 0, 0] });
+      mic.add(mesh('microfono_cabeza', GEO.micHead, MAT.mic, { pos: [0, 0.09, 0] }));
+      armR.add(group('traje_locutor_micro', mic));
+      return group('personaje', body,
+        mesh('piernaI', GEO.leg, MAT.dark, { pos: [-0.09, 0.28, 0] }),
+        mesh('piernaD', GEO.leg, MAT.dark, { pos: [0.09, 0.28, 0] }),
+        mesh('brazoI', GEO.arm, skin, { pos: [-0.26, 0.64, 0], rot: [0, 0, -0.25] }),
+        armR);
+    },
+  };
+})();
+
+const modelsReady = Promise.all(MODEL_NAMES.map(async name => {
+  let m = null;
+  try { m = (await gltfLoader.loadAsync(`modelos/${name}.glb`)).scene; }
+  catch (e) { console.warn(`No se pudo cargar modelos/${name}.glb; se usa el modelo integrado.`, e.message || e); }
+  m ??= PROC_MODELS[name]();
+  m.traverse(o => { if (o.isMesh) { o.castShadow = name !== 'llama'; o.receiveShadow = ['muro', 'bloque', 'salida'].includes(name); } });
+  MODELS[name] = m;
+}));
+
+// Una copia de 'template' por casilla con InstancedMesh (los muros pueden ser cientos)
+function instancedModel(template, cells, disposables) {
+  const out = [], m4 = new THREE.Matrix4();
+  template.updateMatrixWorld(true);
+  template.traverse(o => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const im = new THREE.InstancedMesh(geo, o.material, cells.length);
+    cells.forEach(([x, y], k) => im.setMatrixAt(k, m4.makeTranslation(x, 0, y)));
+    im.castShadow = im.receiveShadow = true;
+    disposables.push(geo);
+    out.push(im);
+  });
+  return out;
+}
+
+const ENEMY_ACC = { wander: 'opinologo', chaser: 'spoiler', bomber: 'troll' };
+const COSTUME_PART = { hero: 'heroe', radio: 'locutor' };
+
 function makeCharacterMesh(color, faceTex, kind = 'player', opts = {}) {
-  const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: .55 });
-  const body = new THREE.Mesh(GEO.body, skin);
-  body.position.y = 0.5;
-  const legL = new THREE.Mesh(GEO.leg, MAT.dark), legR = new THREE.Mesh(GEO.leg, MAT.dark);
-  legL.position.set(-0.09, 0.28, 0); legR.position.set(0.09, 0.28, 0);
-  const armL = new THREE.Mesh(GEO.arm, skin), armR = new THREE.Mesh(GEO.arm, skin);
-  armL.position.set(-0.26, 0.64, 0); armR.position.set(0.26, 0.64, 0);
-  armL.rotation.z = -0.25; armR.rotation.z = 0.25;
-  [body, legL, legR, armL, armR].forEach(m => { m.castShadow = true; g.add(m); });
-
-  // Accesorio según el tipo, enganchado al cuerpo (para que bote con él)
-  if (kind === 'chaser') {
-    for (const s of [-1, 1]) {
-      const h = new THREE.Mesh(GEO.horn, MAT.dark);
-      h.position.set(0.13 * s, 0.33, 0); h.rotation.z = -0.5 * s; h.castShadow = true;
-      body.add(h);
-    }
-  } else if (kind === 'wander') {
-    const a = new THREE.Mesh(GEO.antenna, MAT.dark); a.position.set(0, 0.3, -0.05); a.rotation.x = -0.4;
-    const tip = new THREE.Mesh(GEO.antennaTip, MAT.spark); tip.position.y = 0.22; a.add(tip);
-    body.add(a);
-  } else if (kind === 'bomber') {
-    const pack = new THREE.Mesh(GEO.bomb, MAT.bomb); pack.scale.setScalar(0.45);
-    pack.position.set(0, 0.02, -0.22); pack.castShadow = true;
-    const fuse = new THREE.Mesh(GEO.fuse, MAT.fuse); fuse.position.set(0, 0.2, -0.24); fuse.scale.setScalar(0.7);
-    body.add(pack, fuse);
-  }
-
-  // Traje (jugador): capa + emblema de superhéroe, o micrófono + chapa FM de locutor
-  let cape = null;
-  if (opts.costume === 'hero') {
-    cape = new THREE.Mesh(GEO.cape, MAT.cape);
-    cape.position.set(0, 0.24, -0.19); cape.rotation.x = 0.2; cape.castShadow = true;
-    body.add(cape);
-  }
-  if (opts.costume === 'hero' || opts.costume === 'radio') {
-    const em = new THREE.Mesh(GEO.emblem, emblemMat(opts.costume));
-    em.position.set(0, 0.06, 0.205);
-    body.add(em);
-  }
-  if (opts.costume === 'radio') {
-    const stick = new THREE.Mesh(GEO.micStick, MAT.mic), head = new THREE.Mesh(GEO.micHead, MAT.mic);
-    stick.position.set(0, -0.2, 0.06); stick.rotation.x = 1.2;
-    head.position.set(0, 0.09, 0); stick.add(head);
-    stick.castShadow = true;
-    armR.add(stick);
-  }
+  const g = MODELS.personaje.clone(true);
+  const base = findMaterial(g, 'piel');
+  const skin = base ? base.clone() : new THREE.MeshStandardMaterial({ flatShading: true, roughness: .55 });
+  skin.color.set(color);
+  g.traverse(o => { if (o.isMesh && normName(o.material.name) === 'piel') o.material = skin; });
+  // Solo el accesorio de este enemigo y el traje elegido (incluidas sus piezas en otros huesos: traje_locutor_micro…)
+  const keep = [ENEMY_ACC[kind] && 'acc_' + ENEMY_ACC[kind], COSTUME_PART[opts.costume] && 'traje_' + COSTUME_PART[opts.costume]].filter(Boolean);
+  const drop = [];
+  g.traverse(o => {
+    const n = normName(o.name);
+    if ((n.startsWith('acc_') || n.startsWith('traje_')) && !keep.some(k => n === k || n.startsWith(k + '_'))) drop.push(o);
+  });
+  drop.forEach(o => o.parent?.remove(o));
+  const part = n => findPart(g, n) || new THREE.Object3D();
+  const body = part('cuerpo'), legL = part('piernai'), legR = part('piernad'), armL = part('brazoi'), armR = part('brazod');
+  const cape = findPart(g, 'capa');
+  body.userData.baseY = body.position.y;
+  if (cape) cape.userData.baseRX = cape.rotation.x;
 
   // Cara: un Sprite siempre mira a la cámara (también en AR).
   // 'card' = tarjeta sobre los hombros · 'cutout' = imagen recortada, más grande y delante del cuerpo
@@ -1305,8 +1405,8 @@ function animateCharacter(ent, dt) {
   parts.legL.rotation.x = swing; parts.legR.rotation.x = -swing;
   parts.armL.rotation.x = -swing * 0.8; parts.armR.rotation.x = swing * 0.8;
   const bob = ent.moving ? Math.abs(Math.sin(ent.anim)) * 0.04 : Math.sin(performance.now() / 400 + ent.startX) * 0.008;
-  parts.body.position.y = 0.5 + bob;
-  if (parts.cape) parts.cape.rotation.x = ent.moving ? 0.65 + Math.sin(ent.anim * 2) * 0.1 : 0.2 + Math.sin(performance.now() / 700) * 0.04;
+  parts.body.position.y = (parts.body.userData.baseY ?? 0) + bob;
+  if (parts.cape) parts.cape.rotation.x = parts.cape.userData.baseRX + (ent.moving ? 0.45 + Math.sin(ent.anim * 2) * 0.1 : Math.sin(performance.now() / 700) * 0.04);
   ent.mesh.position.set(ent.x, 0, ent.y);
   ent.mesh.rotation.y = ent.angle;
   placeCard(ent.mesh, bob);
@@ -1756,12 +1856,9 @@ function updateEnemies(dt) {
 
 /* ---------- Bombas y explosiones ---------- */
 function makeBombMesh() {
-  const g = new THREE.Group();
-  const ball = new THREE.Mesh(GEO.bomb, MAT.bomb); ball.position.y = 0.33; ball.castShadow = true;
-  const fuse = new THREE.Mesh(GEO.fuse, MAT.fuse); fuse.position.set(0.08, 0.68, 0); fuse.rotation.z = -0.4;
-  const spark = new THREE.Mesh(GEO.spark, MAT.spark); spark.position.set(0.13, 0.77, 0);
-  g.add(ball, fuse, spark);
-  g.userData = { ball, spark };
+  const g = MODELS.bomba.clone(true);
+  // 'bola' rueda al darle una patada y 'chispa' parpadea (si el modelo no las tiene, no pasa nada)
+  g.userData = { ball: findPart(g, 'bola') || new THREE.Object3D(), spark: findPart(g, 'chispa') || new THREE.Object3D() };
   return g;
 }
 
@@ -1848,14 +1945,7 @@ function explode(b) {
 
 const flamePool = [];
 function getFlameMesh() {
-  let m = flamePool.pop();
-  if (!m) {
-    m = new THREE.Mesh(GEO.flame, MAT.flameOuter);
-    const core = new THREE.Mesh(GEO.flame, MAT.flameInner);
-    core.scale.set(0.6, 0.7, 0.6);
-    m.add(core);
-  }
-  return m;
+  return flamePool.pop() || MODELS.llama.clone(true); // el juego la escala: el modelo es una casilla entera
 }
 const FLAME_SHAPE = { c: [0.86, 0.86], h: [1.02, 0.6], v: [0.6, 1.02] };
 function addFlame(x, y, shape) {
@@ -3061,7 +3151,7 @@ renderer.setAnimationLoop((time, frame) => {
 
 /* Arranque: ?level=<id> abre directamente un nivel guardado (lo usará el editor) */
 (async () => {
-  await iconsReady;
+  await Promise.all([iconsReady, modelsReady]);
   $('#loading').remove();
   const params = new URLSearchParams(location.search);
   if (params.has('preview')) return startPreview();
@@ -3119,7 +3209,8 @@ function startPreview() {
 
 // Para depurar desde la consola
 window.FB = { get G() { return G; }, Store, normalizeLevel, makeTestLevel, startLevel, exportLevelZip, importLevelFile, ITEM_TYPES, ENEMY_TYPES, VICTORY_MODES,
-  AR, startMarker, exitAR, drawMarker, markerPdf, camera, renderer, ic, ICONS, get lastLoopError() { return lastLoopError; } };
+  AR, startMarker, exitAR, drawMarker, markerPdf, camera, renderer, ic, ICONS, MODELS, PROC_MODELS, modelsReady, makeCharacterMesh, THREE,
+  get lastLoopError() { return lastLoopError; } };
 </script>
 </body>
 </html>
