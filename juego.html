@@ -2008,9 +2008,11 @@ function makeCharacterMesh(color, faceTex, kind = 'player', opts = {}) {
   const card = new THREE.Sprite(cardMat);
   const cutout = !!opts.cutout;
   card.center.set(0.5, cutout ? 0.5 : 0.04);
-  const cs = cutout ? 0.8 : kind === 'player' ? 0.64 : 0.58;
+  // El jefe está escalado ×2: su cara queda al 150 % de la de un enemigo normal (×0,75 en sus unidades)
+  const boss = kind === 'boss', fs = boss ? 0.75 : 1;
+  const cs = (cutout ? 0.8 : kind === 'player' ? 0.64 : 0.58) * fs;
   card.scale.set(cs, cs, 1);
-  card.position.y = cutout ? (kind === 'boss' ? 0.95 : 0.8) : 0.74;   // la recortada del jefe, algo más alta
+  card.position.y = cutout ? (boss ? 0.9 : 0.88) : (boss ? 0.74 : 0.79);   // la recortada del jefe, algo más alta
   card.userData = { baseY: card.position.y, cutout };
   g.add(card);
 
@@ -2495,7 +2497,7 @@ function updateEnemy(e, dt) {
   if (e.hitT <= 0 && G.flames.has(idx(Math.round(e.x), Math.round(e.y)))) hitEnemy(e);
   // Contacto con el jugador
   const P = G.player;
-  if (e.alive && P.alive && P.invuln <= 0 && P.shield <= 0 && Math.abs(P.x - e.x) < 0.62 && Math.abs(P.y - e.y) < 0.62) killPlayer();
+  if (e.alive && P.alive && P.invuln <= 0 && P.shield <= 0 && Math.hypot(P.x - e.x, P.y - e.y) < ENEMY_TOUCH) killPlayer();
 }
 
 /* ---------- Jefe final (2×2) ----------
@@ -2506,6 +2508,8 @@ function updateEnemy(e, dt) {
    en vez de explotar, suelta una mejora. Las llamas (también las suyas) le quitan un punto de vida en cualquiera
    de sus casillas; tocarle es morir. */
 const BOSS_TOUCH = 0.8;
+// Distancia de contacto de los enemigos normales (centro a centro): hay que tocarse de verdad para morir
+const ENEMY_TOUCH = 0.45;
 const BOSS_WAVE_WAIT = 10, BOSS_THROW_TIME = 0.9, BOSS_FLIGHT = 0.55, BOSS_REACH = 8, BOSS_DUD_CHANCE = 0.35, BOSS_DUD_DELAY = 0.7;
 const BOSS_DUD_ITEMS = { bomb: 3, fire: 3, speed: 2, shield: 2, kick: 1, life: 1 };
 // Con 30 s o menos, en cada oleada una de sus bombas se convierte en un reloj de arena (+60 s). Para que dé tiempo,

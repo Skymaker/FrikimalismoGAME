@@ -145,11 +145,14 @@ Los enemigos no saben dónde están las bombas: solo se apartan de las que ven. 
 (120°, hacia donde miran), a menos de 10 casillas y sin muros ni bloques en medio; también las suyas y aquellas con las que
 se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evitan siempre.
 
+Tocar a un enemigo es morir, pero solo cuenta su cuerpo: sus centros tienen que estar a menos de 0,45 casillas
+(se puede pasar rozándole).
+
 ### Jefe final: Maximus Influencer (`boss`)
 
 - Ocupa **2×2 casillas** (en el nivel, `x`/`y` es la de arriba a la izquierda) y solo se mueve por huecos de 2×2 libres.
   Es el mismo cuerpo que los demás al doble, con un micrófono de podcast montado en un bastón que agarra con la mano
-  derecha (en reposo, apoyado en el suelo). Su cara también va al doble: se dibuja a 512 px y la imagen se amplía con
+  derecha (en reposo, apoyado en el suelo). Su cara va al 150 % de la de un enemigo normal: se dibuja a 512 px y la imagen se amplía con
   interpolación de calidad y un leve desenfoque para que no se vea pixelada; la recortada va algo más alta.
 - Aguanta **20 bombazos**: le quita un punto cualquier llama en cualquiera de sus casillas, con 1,2 s de parpadeo
   entre golpe y golpe. La vida que le queda sale en el marcador. Tocarle es morir, pero solo cuenta su cuerpo: un
