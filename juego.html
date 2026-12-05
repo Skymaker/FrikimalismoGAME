@@ -1359,12 +1359,6 @@ const PROC_MODELS = (() => {
       const armR = mesh('brazoD', GEO.arm, skin, { pos: [0.26, 0.64, 0], rot: [0, 0, 0.25] });
       // Accesorios de cada enemigo y trajes del jugador: el juego deja solo el que toca (acc_<enemigo>, traje_<traje>…)
       body.add(
-        group('acc_opinologo', (() => {
-          const a = mesh('antena', GEO.antenna, MAT.dark, { pos: [0, 0.3, -0.05], rot: [-0.4, 0, 0] });
-          a.add(mesh('antena_punta', GEO.antennaTip, MAT.spark, { pos: [0, 0.22, 0] }));
-          return a;
-        })()),
-        group('acc_spoiler', ...[-1, 1].map(s => mesh(s < 0 ? 'cuerno_izq' : 'cuerno_der', GEO.horn, MAT.dark, { pos: [0.13 * s, 0.33, 0], rot: [0, 0, -0.5 * s] }))),
         group('acc_troll',
           mesh('mochila_bomba', GEO.bomb, MAT.bomb, { pos: [0, 0.02, -0.22], scale: 0.45 }),
           mesh('mochila_mecha', GEO.fuse, MAT.fuse, { pos: [0, 0.2, -0.24], scale: 0.7 })),
@@ -1375,7 +1369,12 @@ const PROC_MODELS = (() => {
       const mic = mesh('microfono_palo', GEO.micStick, MAT.mic, { pos: [0, -0.2, 0.06], rot: [1.2, 0, 0] });
       mic.add(mesh('microfono_cabeza', GEO.micHead, MAT.mic, { pos: [0, 0.09, 0] }));
       armR.add(group('traje_locutor_micro', mic));
-      return group('personaje', body,
+      // Encima de la cara (el juego pone el origen en el borde de arriba de la tarjeta)
+      const antena = mesh('antena', GEO.antenna, MAT.dark, { pos: [0, -0.03, 0] });
+      antena.add(mesh('antena_punta', GEO.antennaTip, MAT.spark, { pos: [0, 0.22, 0] }));
+      const overFace = [group('acc_opinologo_cara', antena),
+        group('acc_spoiler_cara', ...[-1, 1].map(s => mesh(s < 0 ? 'cuerno_izq' : 'cuerno_der', GEO.horn, MAT.dark, { pos: [0.13 * s, 0.06, 0], rot: [0, 0, -0.5 * s] })))];
+      return group('personaje', body, ...overFace,
         mesh('piernaI', GEO.leg, MAT.dark, { pos: [-0.09, 0.28, 0] }),
         mesh('piernaD', GEO.leg, MAT.dark, { pos: [0.09, 0.28, 0] }),
         mesh('brazoI', GEO.arm, skin, { pos: [-0.26, 0.64, 0], rot: [0, 0, -0.25] }),
@@ -1428,7 +1427,12 @@ function makeCharacterMesh(color, faceTex, kind = 'player', opts = {}) {
   drop.forEach(o => o.parent?.remove(o));
   const part = n => findPart(g, n) || new THREE.Object3D();
   const body = part('cuerpo'), legL = part('piernai'), legR = part('piernad'), armL = part('brazoi'), armR = part('brazod');
+  const foreL = part('antebrazoi'), foreR = part('antebrazod');
   const cape = findPart(g, 'capa');
+  // Piezas que van encima de la cara (acc_<enemigo>_cara…): cuelgan del personaje y placeCard las pone en el borde de arriba
+  const overFace = [];
+  g.traverse(o => { const n = normName(o.name); if (/^(acc|traje)_.*_cara$/.test(n)) overFace.push(o); });
+  overFace.forEach(o => g.add(o));
   body.userData.baseY = body.position.y;
   if (cape) cape.userData.baseRX = cape.rotation.x;
 
@@ -1444,7 +1448,7 @@ function makeCharacterMesh(color, faceTex, kind = 'player', opts = {}) {
   card.userData = { baseY: card.position.y, cutout };
   g.add(card);
 
-  g.userData.parts = { body, legL, legR, armL, armR, card, cape };
+  g.userData.parts = { body, legL, legR, armL, armR, foreL, foreR, card, cape, overFace };
   G.disposables.push(skin, cardMat);
   return g;
 }
@@ -1456,6 +1460,8 @@ function animateCharacter(ent, dt) {
   const swing = ent.moving ? Math.sin(ent.anim) * 0.7 : parts.legL.rotation.x * Math.max(0, 1 - dt * 12);
   parts.legL.rotation.x = swing; parts.legR.rotation.x = -swing;
   parts.armL.rotation.x = -swing * 0.8; parts.armR.rotation.x = swing * 0.8;
+  // Codos: el antebrazo se dobla más cuando su brazo va hacia delante
+  parts.foreL.rotation.x = -Math.max(0, swing) * 0.9; parts.foreR.rotation.x = -Math.max(0, -swing) * 0.9;
   const bob = ent.moving ? Math.abs(Math.sin(ent.anim)) * 0.04 : Math.sin(performance.now() / 400 + ent.startX) * 0.008;
   parts.body.position.y = (parts.body.userData.baseY ?? 0) + bob;
   if (parts.cape) parts.cape.rotation.x = parts.cape.userData.baseRX + (ent.moving ? 0.45 + Math.sin(ent.anim * 2) * 0.1 : Math.sin(performance.now() / 700) * 0.04);
@@ -1464,15 +1470,23 @@ function animateCharacter(ent, dt) {
   placeCard(ent.mesh, bob);
 }
 // La cara recortada se adelanta hacia la cámara para quedar delante del cuerpo (y por encima si se mira desde arriba)
-const camLocal = new THREE.Vector3();
+const camLocal = new THREE.Vector3(), faceQ = new THREE.Quaternion(), meshQ = new THREE.Quaternion(), faceUp = new THREE.Vector3();
 function placeCard(mesh, bob = 0) {
-  const card = mesh.userData.parts.card, u = card.userData;
-  if (!u.cutout) { card.position.set(0, u.baseY + bob, 0); return; }
+  const { card, overFace } = mesh.userData.parts, u = card.userData;
+  if (!u.cutout) card.position.set(0, u.baseY + bob, 0);
+  else {
+    mesh.updateWorldMatrix(true, false);
+    mesh.worldToLocal(camera.getWorldPosition(camLocal));
+    camLocal.y -= u.baseY;
+    camLocal.normalize();
+    card.position.set(camLocal.x * 0.3, u.baseY + bob + Math.max(0, camLocal.y) * 0.25, camLocal.z * 0.3);
+  }
+  if (!overFace?.length) return;
+  // Lo de encima de la cara mira a la cámara como el Sprite y se apoya en su borde de arriba
   mesh.updateWorldMatrix(true, false);
-  mesh.worldToLocal(camera.getWorldPosition(camLocal));
-  camLocal.y -= u.baseY;
-  camLocal.normalize();
-  card.position.set(camLocal.x * 0.3, u.baseY + bob + Math.max(0, camLocal.y) * 0.25, camLocal.z * 0.3);
+  faceQ.copy(mesh.getWorldQuaternion(meshQ).invert()).multiply(camera.getWorldQuaternion(meshQ));
+  faceUp.set(0, card.scale.y * (1 - card.center.y), 0).applyQuaternion(faceQ).add(card.position);
+  for (const o of overFace) { o.position.copy(faceUp); o.quaternion.copy(faceQ); }
 }
 function turnTowards(ent, fx, fy, dt) {
   const target = Math.atan2(fx, fy);

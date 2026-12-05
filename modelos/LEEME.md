@@ -7,7 +7,7 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 
 | Archivo          | Qué es                                                        |
 |------------------|---------------------------------------------------------------|
-| `personaje.glb`  | Jugador y enemigos (con todos los accesorios y trajes)        |
+| `personaje.glb`  | Jugador y enemigos: campesino low-poly sin cabeza, con todos los accesorios y trajes (61 KB) |
 | `bomba.glb`      | Bomba                                                         |
 | `llama.glb`      | Un trozo de explosión (una casilla)                           |
 | `muro.glb`       | Muro fijo                                                     |
@@ -31,11 +31,17 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 ### personaje.glb
 - Piezas animadas: `cuerpo` (sube y baja al andar), `piernaI`, `piernaD`, `brazoI`, `brazoD` (giran en su eje X).
   Conviene que el origen de piernas y brazos esté en la cadera y el hombro.
-- Material **`piel`**: se pinta con el color de cada personaje. El resto de materiales se queda como está.
+- `antebrazoI`, `antebrazoD` (opcionales): hijos de su brazo con el origen en el codo; el juego los dobla hacia
+  delante al andar, más cuando su brazo va adelante. El modelo ya trae los codos un poco doblados.
+- Material **`piel`**: se pinta con el color de cada personaje (en el modelo actual, la camisa y las mangas).
+  El resto se queda como está: material `ropa`, con una textura de paleta (32 × 32 px, 16 colores en cuadros de 8 px).
 - Accesorios: el juego deja solo el que toca y quita los demás.
-  - `acc_opinologo`, `acc_spoiler`, `acc_troll`: accesorio de cada enemigo (dentro de `cuerpo`, para que bote con él).
+  - `acc_troll`: mochila bomba del Troll (dentro de `cuerpo`, para que bote con él).
+  - `acc_opinologo_cara` (antena con chispa) y `acc_spoiler_cara` (cuernos): van **encima de la cara**. Todo lo que se
+    llame `acc_…_cara` o `traje_…_cara` lo coloca el juego en cada momento en el borde de arriba de la tarjeta (o de la
+    cara recortada), mirando a la cámara como ella. Su origen es ese borde: en el modelo están a la altura de la tarjeta.
   - `traje_heroe`: traje de superhéroe. Su `capa` ondea al andar.
-  - `traje_locutor`: traje de locutor. `traje_locutor_micro` es el micrófono, colgado de `brazoD` para que se mueva con la mano.
+  - `traje_locutor`: traje de locutor. `traje_locutor_micro` es el micrófono, colgado de `antebrazoD` (o de `brazoD` si no hay antebrazo) para que se mueva con la mano.
   - Cualquier pieza nueva cuyo nombre empiece por `traje_heroe_…` o `acc_troll_…` (por ejemplo) se trata igual.
 - La cara (tarjeta o recortada) la pone el juego encima: no forma parte del modelo.
 

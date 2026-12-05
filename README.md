@@ -69,9 +69,11 @@ se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evit
 
 ## Personajes
 
+- Cuerpo propio (`modelos/personaje.glb`, 61 KB): campesino low-poly sin cabeza con capucha, cinturón y botas, textura de
+  paleta propia; la camisa se pinta del color de cada personaje. Los codos se doblan al andar.
 - Cara en **tarjeta** (sobre los hombros) o **recortada** (sin marco, con borde de pegatina, grande y delante del cuerpo).
 - Trajes del jugador: básico, superhéroe (capa y emblema) y locutor (micrófono y chapa FM).
-- Enemigos y objetos con guiños a Frikimalismo FM: Opinólogo, Spoiler y Troll; MX Dollars (al cogerlos sale un aviso fugaz «MX Dollars» en grande).
+- Enemigos y objetos con guiños a Frikimalismo FM: Opinólogo (antena encima de la cara), Spoiler (cuernos encima de la cara) y Troll (mochila bomba); MX Dollars (al cogerlos sale un aviso fugaz «MX Dollars» en grande).
 - Cada nivel puede fijar los suyos desde el editor (Aspecto y Reglas); lo que no fije sale del paquete de caras en uso.
 
 ## Caras y paquetes (`caras.html`)
