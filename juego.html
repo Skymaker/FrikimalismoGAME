@@ -325,10 +325,13 @@
     </div>
     <h2>Mis caras</h2>
     <div class="gallery" id="faceGallery"></div>
+    <button class="btn sec" id="btnFaceZip"><i data-ic="folder"></i> Cargar caras desde un .zip</button>
+    <p class="hint">Un .zip con imágenes PNG (sueltas o en carpetas): cada imagen se añade como una cara. Mejor cuadradas y con el fondo transparente.</p>
     <button class="btn sec" id="btnFacesBack">Volver</button>
   </div>
 </div>
 <input type="file" id="photoIn" accept="image/*" hidden>
+<input type="file" id="zipIn" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 
 <div id="toast"></div>
 <div id="intro" class="hidden"><h2 id="introName"></h2><p id="introGoal"></p><b id="introGo"></b></div>
@@ -2876,6 +2879,76 @@ async function refreshGallery() {
   }
 }
 
+/* --- Cargar caras desde un .zip ---
+   Vale cualquier .zip con imágenes .png (también .jpg o .webp), en la raíz o en carpetas: cada imagen es una cara.
+   El nombre sale de la marca de Frikibomber que llevan las caras exportadas desde el editor (bloque tEXt
+   «Frikibomber» con {"tipo":"cara","nombre":…}) o, si no la tiene, del nombre del archivo.
+   Se ignoran otros archivos, las carpetas __MACOSX y los ocultos. Las imágenes de más de 1024 px se reducen. */
+const ZIP_FACES_MAX = 200;
+function faceMetaFromPng(u) {
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (!sig.every((b, i) => u[i] === b)) return null;
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  for (let at = 8; at + 8 <= u.length;) {
+    const len = dv.getUint32(at), type = String.fromCharCode(...u.subarray(at + 4, at + 8));
+    if (type === 'IDAT' || type === 'IEND') break;
+    if (type === 'tEXt') {
+      const txt = new TextDecoder('latin1').decode(u.subarray(at + 8, at + 8 + len));
+      if (txt.startsWith('Frikibomber\0')) {
+        try { const m = JSON.parse(txt.slice(12)); return m?.tipo === 'cara' ? m : null; } catch { return null; }
+      }
+    }
+    at += 12 + len;
+  }
+  return null;
+}
+async function fitFaceImage(blob) {
+  const bmp = await createImageBitmap(blob); // falla si no es una imagen válida
+  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  if (k === 1 && blob.size < 1.5e6) { bmp.close(); return blob; }
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function importFacesZip(file) {
+  if (file.size > 100e6) return toast('El .zip pesa más de 100 MB');
+  toast('Leyendo el .zip…');
+  let zip;
+  try { zip = await (await loadJSZip()).loadAsync(file); }
+  catch (e) { return toast('No es un .zip válido'); }
+  const entries = Object.values(zip.files)
+    .filter(f => !f.dir && /\.(png|jpe?g|webp)$/i.test(f.name) && !/(^|\/)(__MACOSX\/|\.)/.test(f.name))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+  if (!entries.length) return toast('El .zip no tiene imágenes .png');
+  // Para no duplicar: misma cara = mismo nombre y mismo tamaño
+  const have = new Set((await Store.listAssets()).filter(a => a.tag === 'face').map(a => a.name + '|' + a.blob.size));
+  const now = Date.now();
+  let added = 0, repeated = 0, bad = 0;
+  for (const [i, f] of entries.slice(0, ZIP_FACES_MAX).entries()) {
+    try {
+      const bytes = await f.async('uint8array');
+      const meta = faceMetaFromPng(bytes);
+      const mime = /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg';
+      const blob = await fitFaceImage(new Blob([bytes], { type: mime }));
+      const base = f.name.split('/').pop().replace(/\.[^.]+$/, '').replace(/^cara-/i, '').replace(/[_]+/g, ' ').trim();
+      const name = String(meta?.nombre || 'Cara · ' + (base || 'sin nombre')).slice(0, 40);
+      if (have.has(name + '|' + blob.size)) { repeated++; continue; }
+      have.add(name + '|' + blob.size);
+      // El primero del .zip queda el primero de la galería (se ordena de más nueva a más antigua)
+      await Store.putAsset({ id: uid('asset'), name, kind: 'image', mime: blob.type || mime, blob, tag: 'face', created: now - i });
+      added++;
+    } catch { bad++; }
+  }
+  await refreshGallery().catch(() => {});
+  const extra = [repeated && (repeated === 1 ? '1 ya estaba' : `${repeated} ya estaban`),
+                 bad && (bad === 1 ? '1 no era una imagen válida' : `${bad} no eran imágenes válidas`),
+                 entries.length > ZIP_FACES_MAX && `solo se cargan ${ZIP_FACES_MAX}`].filter(Boolean).join(' · ');
+  toast((added === 1 ? '1 cara añadida' : `${added} caras añadidas`) + (extra ? ` (${extra})` : ''));
+}
+$('#btnFaceZip').onclick = () => $('#zipIn').click();
+$('#zipIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFacesZip(f); };
+
 /* --- Fuentes: cámara o foto --- */
 function showCrop(mode) {
   FS.mode = mode;
@@ -3143,8 +3216,11 @@ renderer.setAnimationLoop((time, frame) => {
     const arWait = AR.placing || (AR.mode === 'marker' && !AR.tracking);
     if (G?.state === 'intro' && !arWait) updateIntro(dt);
     if (G && G.state === 'playing' && !arWait) update(dt);
-    if (G?.state === 'preview') { updateItems(dt); [G.player, ...G.enemies].forEach(e => placeCard(e.mesh)); }
+    if (G?.state === 'preview') updateItems(dt);
     if (!AR.mode) updateCamera(dt);
+    // Fuera de la partida (presentación, pausa, fin, vista previa) nadie anima a los personajes: las caras
+    // recortadas se colocan aquí, ya con la cámara en su sitio, para que no queden metidas dentro del cuerpo
+    if (G?.player && G.state !== 'playing') [G.player, ...G.enemies].forEach(e => placeCard(e.mesh));
   } catch (e) { lastLoopError = e; if (loopErrors++ < 5) console.error('Error en el bucle del juego:', e); }
   renderer.render(scene, camera);
 });

@@ -53,6 +53,11 @@ Se ve y se descarga en el juego (AR → «Ver marcador»), en PDF A4 listo para 
 - Trajes del jugador: básico, superhéroe (capa y emblema) y locutor (micrófono y chapa FM).
 - Enemigos y objetos con guiños a Frikimalismo FM: Opinólogo, Spoiler y Troll; MX Dollars y Discos de oro.
 - Se elige en la pantalla «Personajes» del juego; cada nivel puede fijar los suyos desde el editor (Aspecto y Reglas).
+- «Cargar caras desde un .zip» (en «Personajes») añade de golpe todas las imágenes de un .zip:
+  - Cada `.png` (también `.jpg` o `.webp`) es una cara, en la raíz o en carpetas; se ignoran otros archivos, `__MACOSX` y ocultos.
+  - Lo ideal: cuadradas, unos 432 × 432 px (lo que genera el juego) y con fondo transparente. Más de 1024 px se reducen.
+  - Nombre: el que lleva dentro una cara exportada desde el editor o, si no, el del archivo (`Ana_Lopez.png` → «Cara · Ana Lopez»).
+  - No se duplican las que ya estaban (mismo nombre y tamaño). Hasta 200 imágenes por .zip.
 
 ## Editor
 
