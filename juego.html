@@ -14,6 +14,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Frikibomber">
 <title>Frikibomber — Juego</title>
+<script>
+  /* Versión para ordenador: ratón o panel táctil como puntero principal (con posibilidad de «hover»).
+     En ella no hay controles táctiles y sí editor de niveles; en móviles y tabletas, al revés. */
+  window.IS_DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  document.documentElement.classList.add(IS_DESKTOP ? 'desktop' : 'touch');
+</script>
 <style>
   :root{--accent:#ffb703;--panel:rgba(20,24,46,.82);--card:#262d52;--row:#323a68}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y} /* sin zoom con dos dedos ni doble toque */
@@ -54,6 +60,9 @@
     background:radial-gradient(circle at 35% 30%,#ff7b7b,#c1121f);box-shadow:0 7px 0 #7a0c14,0 10px 20px rgba(0,0,0,.4)}
   #bombBtn.on{transform:translateY(5px);box-shadow:0 2px 0 #7a0c14}
   body.in-menu .hud,body.in-menu .topbtns,body.in-menu #joy,body.in-menu #bombBtn{display:none}
+  /* Ordenador: sin joystick ni botón de bomba (teclado). Móvil y tableta: sin editor de niveles */
+  html.desktop #joy,html.desktop #bombBtn,html.desktop .touchOnly{display:none!important}
+  html.touch .desktopOnly{display:none!important}
 
   /* Overlays */
   .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;
@@ -359,7 +368,7 @@
     <div class="list" id="levelList"></div>
     <div class="row2">
       <button class="btn sec" id="btnImport"><i data-ic="folder"></i> Importar</button>
-      <a class="btn sec" href="editor.html" style="text-decoration:none"><i data-ic="tools"></i> Editor</a>
+      <a class="btn sec desktopOnly" href="editor.html" style="text-decoration:none"><i data-ic="tools"></i> Editor</a>
     </div>
     <p class="hint">Importar admite un nivel (.zip o .json) o un paquete de niveles (.niveles.zip), que se añade como grupo.</p>
     <h2>Paquetes de niveles</h2>
@@ -376,8 +385,8 @@
     <h1 style="text-align:center"><i data-ic="help"></i> Cómo jugar</h1>
     <h2>Controles</h2>
     <ul>
-      <li><b>Móvil</b>: arrastra en la mitad izquierda para moverte (joystick) y pulsa <i data-ic="bomb"></i> para poner una bomba.</li>
-      <li><b>PC</b>: WASD o flechas para moverte, espacio para la bomba, Esc para pausar.</li>
+      <li class="touchOnly"><b>Móvil</b>: arrastra en la mitad izquierda para moverte (joystick) y pulsa <i data-ic="bomb"></i> para poner una bomba.</li>
+      <li class="desktopOnly"><b>PC</b>: WASD o flechas para moverte, espacio para la bomba, Esc para pausar.</li>
       <li><i data-ic="video"></i> cambia la cámara (seguir al jugador o ver todo el tablero)<span class="arOnly"> y <i data-ic="goggles"></i> abre la realidad aumentada</span>.</li>
     </ul>
     <h2>Objetivo</h2>
@@ -402,7 +411,7 @@
     <div class="goal" id="pauseGoal"></div>
     <button class="btn" id="btnResume">Continuar</button>
     <button class="btn sec" id="btnRestart">Reiniciar nivel</button>
-    <button class="btn sec" id="btnEditCur"><i data-ic="pencil"></i> Editar este nivel</button>
+    <button class="btn sec desktopOnly" id="btnEditCur"><i data-ic="pencil"></i> Editar este nivel</button>
     <button class="btn sec" id="btnFull2"></button>
     <button class="btn sec" id="btnMenu">Menú principal</button>
   </div>
@@ -3664,7 +3673,7 @@ async function refreshLevelList() {
       + (records[L.id] ? ` · ${ic('trophy')} ${records[L.id].score}` : '');
     name.appendChild(sub);
     row.appendChild(name);
-    rowButton(row, 'pencil', 'Editar', () => { location.href = 'editor.html?level=' + encodeURIComponent(L.id); });
+    rowButton(row, 'pencil', 'Editar', () => { location.href = 'editor.html?level=' + encodeURIComponent(L.id); }, 'desktopOnly');
     rowButton(row, 'download', 'Exportar .zip', async () => { try { await exportLevelZip(L); } catch (e) { toast('Error al exportar: ' + e.message); } });
     rowButton(row, 'trash', 'Borrar', async () => {
       if (!confirm(`¿Borrar "${L.name}"? No se puede deshacer.`)) return;
@@ -3674,7 +3683,7 @@ async function refreshLevelList() {
     });
     list.appendChild(row);
   }
-  if (!rows.length) list.innerHTML = '<p class="hint">Aún no tienes niveles propios: créalos con el editor o impórtalos.</p>';
+  if (!rows.length) list.innerHTML = `<p class="hint">Aún no tienes niveles propios: ${IS_DESKTOP ? 'créalos con el editor o impórtalos' : 'impórtalos o créalos con el editor en un ordenador'}.</p>`;
 }
 async function refreshGroupList() {
   const list = $('#groupList');
@@ -3740,7 +3749,7 @@ async function refreshGroupList() {
     if (openGroup !== g.id) continue;
     const box = document.createElement('div');
     box.className = 'groupLevels';
-    if (!levels.length) box.innerHTML = '<p class="hint">Aún no tienes niveles propios: créalos con el editor o impórtalos.</p>';
+    if (!levels.length) box.innerHTML = `<p class="hint">Aún no tienes niveles propios: ${IS_DESKTOP ? 'créalos con el editor o impórtalos' : 'impórtalos o créalos con el editor en un ordenador'}.</p>`;
     for (const L of [...levels].sort((a, b) => a.name.localeCompare(b.name))) {
       const lab = document.createElement('label');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = g.levels.includes(L.id);

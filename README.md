@@ -213,6 +213,10 @@ Tocar a un enemigo es morir, pero solo cuenta su cuerpo: sus centros tienen que 
 
 ## Editor
 
+- **Solo en ordenador.** Se considera ordenador el dispositivo cuyo puntero principal es un ratón o un panel táctil
+  (`(hover: hover) and (pointer: fine)`). En móviles y tabletas no salen el botón Editor, «Editar este nivel» ni el lápiz
+  de los niveles, y si se abre `editor.html` solo aparece un aviso con «Volver al juego». A la vez, en ordenador el juego
+  no muestra el joystick ni el botón de bomba (se juega con el teclado) y la ayuda solo explica los controles de cada versión.
 - **Pintar**: terreno (suelo, muro, bloque), jugador, enemigos, objetos y salida. Clic derecho o la goma borran.
   Lo que se pone sobre un bloque queda escondido hasta que se rompe.
 - **Mapa**: tamaño (5–41), patrón clásico, bloques al azar, esconder objetos bajo bloques.

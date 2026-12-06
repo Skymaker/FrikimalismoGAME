@@ -7,6 +7,12 @@
 <title>Frikibomber — Editor de niveles</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&display=swap">
+<script>
+  /* Versión para ordenador: ratón o panel táctil como puntero principal (con posibilidad de «hover»).
+     En ella no hay controles táctiles y sí editor de niveles; en móviles y tabletas, al revés. */
+  window.IS_DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  document.documentElement.classList.add(IS_DESKTOP ? 'desktop' : 'touch');
+</script>
 <style>
   :root{--accent:#ffb703;--bg:#1d2340;--panel:#262d52;--row:#323a68;--line:#3d4680;--bad:#ff6b6b;--warn:#ffd166;--ok:#06d6a0}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y} /* sin zoom con dos dedos */
@@ -205,9 +211,19 @@
   .row button{background:var(--comicB);color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
   .row button.go{background:var(--comicR)}
   #toast{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink)}
+  /* Fuera del ordenador el editor no está disponible: solo se ve este aviso */
+  #onlyDesktop{display:none}
+  html.touch #onlyDesktop{display:flex;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;padding:20px;background:#1d2340}
+  html.touch body>*:not(#onlyDesktop):not(script){display:none!important}
+  #onlyDesktop .card{max-width:360px;text-align:center}
+  #onlyDesktop .card p{margin:8px 0 14px;font-size:16px}
+  #onlyDesktop a{text-decoration:none}
 </style>
 </head>
 <body>
+<div id="onlyDesktop"><div class="card"><h2>Editor de niveles</h2>
+  <p>El editor solo está disponible en ordenador. Ábrelo desde un ordenador para crear o cambiar niveles.</p>
+  <a class="btn main" href="juego.html">Volver al juego</a></div></div>
 <header id="top">
   <a class="logo" href="juego.html" title="Ir al juego"><i data-ic="bomb"></i> <span class="lbl">Frikibomber</span></a>
   <input id="lvName" maxlength="60" aria-label="Nombre del nivel" placeholder="Nombre del nivel">
@@ -326,6 +342,8 @@
 <div id="toast"></div>
 
 <script type="module">
+// En móviles y tabletas el editor no arranca: solo se ve el aviso #onlyDesktop
+if (!window.IS_DESKTOP) throw new Error('Editor solo disponible en ordenador');
 const $ = s => document.querySelector(s);
 const uid = (p = 'id') => p + '_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
