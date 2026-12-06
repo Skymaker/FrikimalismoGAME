@@ -9,7 +9,7 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 |------------------|---------------------------------------------------------------|
 | `personaje.glb`  | Jugador y enemigos: campesino low-poly sin cabeza, con todos los accesorios y trajes (61 KB) |
 | `bomba.glb`      | Bomba                                                         |
-| `llama.glb`      | Un trozo de explosión (una casilla)                           |
+| `llama.glb`      | Una lengua de fuego (el juego pone varias por casilla en llamas) |
 | `muro.glb`       | Muro fijo                                                     |
 | `bloque.glb`     | Bloque que se rompe                                           |
 | `objeto.glb`     | Ficha de los objetos (monedas, mejoras, llave…)               |
@@ -52,7 +52,9 @@ El juego (y la vista 3D del editor) los carga al arrancar.
 - `bola`: rueda al darle una patada. `chispa`: parpadea. El juego escala la bomba entera al latir.
 
 ### llama.glb
-- Ocupa una casilla (1 × 1 × 1) centrada en el origen; el juego la estira y la encoge.
+- Una lengua de fuego de 1 de alto con la base en el origen (unos 0,6 de ancho), con los colores en los vértices
+  (amarillo abajo, naranja y rojo en la punta). El juego pone 7 en el centro de la explosión y 5 en cada casilla de los
+  brazos, y escala y balancea cada una por separado.
 
 ### muro.glb y bloque.glb
 - Material `muro` / `bloque`: si un nivel usa una imagen propia para muros o bloques, sustituye a ese material

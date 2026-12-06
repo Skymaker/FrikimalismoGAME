@@ -1182,7 +1182,21 @@ const GEO = {
   bomb: new THREE.IcosahedronGeometry(0.33, 1),
   fuse: new THREE.CylinderGeometry(0.04, 0.05, 0.16, 6),
   spark: new THREE.IcosahedronGeometry(0.07, 0),
-  flame: new RoundedBoxGeometry(1, 1, 1, 3, 0.45),
+  // Lengua de fuego: gota puntiaguda de 1 de alto, amarilla en la base, naranja y roja en la punta (colores por vértice)
+  tongue: (() => {
+    const g = new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => {
+      const y = i / 12; return new THREE.Vector2(0.3 * Math.sin(Math.PI * Math.pow(y, 0.6)) + (i ? 0.001 : 0), y);
+    }), 10);
+    const pos = g.attributes.position, cols = [], c = new THREE.Color();
+    const Y = new THREE.Color(0xfff27a), O = new THREE.Color(0xff8c1a), R = new THREE.Color(0xe02a1a);
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y < 0.45) c.copy(Y).lerp(O, y / 0.45); else c.copy(O).lerp(R, (y - 0.45) / 0.55);
+      cols.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    return g;
+  })(),
   debris: new THREE.BoxGeometry(0.13, 0.13, 0.13),
 };
 const MAT = {
@@ -1191,8 +1205,7 @@ const MAT = {
   bomb: new THREE.MeshStandardMaterial({ color: 0x22253f, roughness: .35, metalness: .2, flatShading: true }),
   fuse: new THREE.MeshStandardMaterial({ color: 0xc9a66b, roughness: .9 }),
   spark: new THREE.MeshBasicMaterial({ color: 0xfff176 }),
-  flameOuter: new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: .85, depthWrite: false }),
-  flameInner: new THREE.MeshBasicMaterial({ color: 0xffe066 }),
+  flame: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),
   debris: new THREE.MeshStandardMaterial({ color: 0xe08a3c, flatShading: true }),
   slab: new THREE.MeshStandardMaterial({ color: 0x4a3b78, roughness: .9, flatShading: true }),
 };
@@ -1825,7 +1838,7 @@ const PROC_MODELS = (() => {
   const group = (name, ...kids) => { const g = new THREE.Group(); g.name = name; g.add(...kids); return g; };
   const named = (mat, name) => (mat.name = name, mat);
   named(MAT.wall, 'muro'); named(MAT.bomb, 'bomba'); named(MAT.fuse, 'mecha'); named(MAT.spark, 'chispa');
-  named(MAT.flameOuter, 'llama'); named(MAT.flameInner, 'nucleo');
+  named(MAT.flame, 'llama');
   named(MAT.dark, 'oscuro'); named(MAT.cape, 'capa'); named(MAT.mic, 'microfono');
   const crate = new THREE.MeshStandardMaterial({ name: 'bloque', map: crateDefaultTex, roughness: .8 });
   const token = new THREE.MeshStandardMaterial({ name: 'cara', color: 0xffffff, roughness: .45 });
@@ -1840,11 +1853,8 @@ const PROC_MODELS = (() => {
       mesh('bola', GEO.bomb, MAT.bomb, { pos: [0, 0.33, 0] }),
       mesh('mecha', GEO.fuse, MAT.fuse, { pos: [0.08, 0.68, 0], rot: [0, 0, -0.4] }),
       mesh('chispa', GEO.spark, MAT.spark, { pos: [0.13, 0.77, 0] })),
-    llama: () => {
-      const outer = mesh('llama_fuera', GEO.flame, MAT.flameOuter);
-      outer.add(mesh('nucleo', GEO.flame, MAT.flameInner, { scale: [0.6, 0.7, 0.6] }));
-      return group('llama', outer);
-    },
+    // Una sola lengua de fuego: el juego pone varias por casilla y anima cada una
+    llama: () => group('llama', mesh('lengua', GEO.tongue, MAT.flame)),
     llave: () => {
       // ZPM sencillo (por si no se puede cargar modelos/llave.glb)
       const ambar = new THREE.MeshStandardMaterial({ name: 'ambar', color: 0xed9419, emissive: 0xf28c14, emissiveIntensity: .55, flatShading: true });
@@ -2823,13 +2833,15 @@ function explode(b) {
   if (b.exploded) return;
   b.exploded = true;
   removeBomb(b);
+  // La llama sale del centro y llega a cada casilla un poco después que a la anterior (como mucho 0,2 s en total)
+  const step = Math.min(FLAME_EXP_STEP, FLAME_EXP_TOTAL / Math.max(1, b.range));
   addFlame(b.x, b.y, 'c');
   for (const [dx, dy] of DIRS) {
     for (let i = 1; i <= b.range; i++) {
       const x = b.x + dx * i, y = b.y + dy * i, t = tileAt(x, y);
       if (t === WALL || t === BURNING) break;
       if (t === CRATE) { burnCrate(x, y); break; }
-      addFlame(x, y, dx ? 'h' : 'v');
+      addFlame(x, y, dx ? 'h' : 'v', i * step, dx || dy);
       if (G.bombAt[idx(x, y)]) break; // la reacción en cadena la dispara la llama
     }
   }
@@ -2838,19 +2850,57 @@ function explode(b) {
   updateHud();
 }
 
+/* ---------- Llamas: lenguas de fuego con expansión ----------
+   Cada casilla en llamas lleva varias lenguas (modelos/llama.glb), 7 en el centro y 5 en los brazos, repartidas a lo
+   largo del brazo y cada una con su altura y su baile. Expansión: la llama llega a cada casilla FLAME_EXP_STEP s
+   después que a la anterior y sale estirándose desde el borde de dentro, con un pequeño rebote. Es solo el dibujo:
+   la llama quema desde el primer momento en todo su alcance. */
+const FLAME_TONGUES = 7, FLAME_EXP_STEP = 0.05, FLAME_EXP_TOTAL = 0.2, FLAME_EXP_GROW = 0.12;
+const easeOutBack = t => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
 const flamePool = [];
 function getFlameMesh() {
-  return flamePool.pop() || MODELS.llama.clone(true); // el juego la escala: el modelo es una casilla entera
+  const pooled = flamePool.pop();
+  if (pooled) return pooled;
+  const m = new THREE.Group(), pivot = new THREE.Group(), inner = new THREE.Group();
+  m.add(pivot); pivot.add(inner);
+  const tongues = [];
+  for (let n = 0; n < FLAME_TONGUES; n++) { const t = MODELS.llama.clone(true); inner.add(t); tongues.push({ t, h: 1, w: 1, ph: 0 }); }
+  m.userData = { pivot, inner, tongues };
+  return m;
 }
-const FLAME_SHAPE = { c: [0.86, 0.86], h: [1.02, 0.6], v: [0.6, 1.02] };
-function addFlame(x, y, shape) {
+// Reparte las lenguas según la forma: 'c' centro, 'h' brazo horizontal, 'v' vertical
+function layoutFlame(f) {
+  const { pivot, inner, tongues } = f.mesh.userData, n = f.shape === 'c' ? 7 : 5, r = Math.random;
+  tongues.forEach((o, k) => {
+    o.t.visible = k < n;
+    if (k >= n) return;
+    const along = ((k + r()) / n - 0.5) * 0.88, across = (r() - 0.5) * 0.32;
+    if (f.shape === 'h') o.t.position.set(along, 0, across);
+    else if (f.shape === 'v') o.t.position.set(across, 0, along);
+    else o.t.position.set((r() - 0.5) * 0.6, 0, (r() - 0.5) * 0.6);
+    o.h = f.shape === 'c' ? 0.85 + r() * 0.4 : 0.5 + r() * 0.45;
+    o.w = 0.85 + r() * 0.4; o.ph = r() * 7;
+  });
+  // El pivote va en el borde de la casilla más cercano a la bomba: al escalarlo, la llama sale hacia fuera
+  const ex = f.shape === 'h' ? -f.dir * 0.5 : 0, ez = f.shape === 'v' ? -f.dir * 0.5 : 0;
+  pivot.position.set(ex, 0, ez); inner.position.set(-ex, 0, -ez); pivot.scale.set(1, 1, 1);
+}
+function addFlame(x, y, shape, delay = 0, dir = 0) {
   const i = idx(x, y);
   let f = G.flames.get(i);
-  if (f) { f.life = f.max; if (f.shape !== shape) f.shape = 'c'; return; }
+  if (f) {
+    // Otra explosión la reaviva: ya está a la vista, sin volver a crecer
+    f.life = f.max; f.delay = -FLAME_EXP_GROW;
+    if (f.shape !== shape) { f.shape = 'c'; f.dir = 0; layoutFlame(f); }
+    return;
+  }
   const mesh = getFlameMesh();
-  mesh.position.set(x, 0.3, y);
+  mesh.position.set(x, 0.02, y);
+  mesh.visible = false;
   G.board.add(mesh);
-  G.flames.set(i, { x, y, shape, life: G.rules.flameTime, max: G.rules.flameTime, mesh });
+  f = { x, y, shape, dir, delay, life: G.rules.flameTime, max: G.rules.flameTime, mesh };
+  layoutFlame(f);
+  G.flames.set(i, f);
 }
 
 function burnCrate(x, y) {
@@ -2891,12 +2941,20 @@ function updateWorld(dt) {
   for (const [i, f] of G.flames) {
     f.life -= dt;
     if (f.life <= 0) { G.board.remove(f.mesh); flamePool.push(f.mesh); G.flames.delete(i); continue; }
-    const age = f.max - f.life;
+    const age = f.max - f.life - f.delay, u = f.mesh.userData;
+    f.mesh.visible = age >= 0;
+    if (age < 0) continue;   // la expansión aún no ha llegado a esta casilla
     const k = Math.min(1, age / 0.08) * Math.min(1, f.life / 0.2);
-    const [sx, sz] = FLAME_SHAPE[f.shape];
-    const flick = 0.92 + Math.random() * 0.12;
-    f.mesh.scale.set(sx * (0.4 + 0.6 * k) * flick, (0.75 + Math.random() * 0.15) * k + 0.05, sz * (0.4 + 0.6 * k) * flick);
-    f.mesh.position.y = 0.32 + Math.sin(age * 40 + f.x * 3 + f.y) * 0.03;
+    const g = easeOutBack(Math.min(1, age / FLAME_EXP_GROW));
+    if (f.shape === 'c') u.pivot.scale.set(g, 0.6 + 0.4 * g, g);
+    else if (f.shape === 'h') u.pivot.scale.set(g, 1, 1);
+    else u.pivot.scale.set(1, 1, g);
+    for (const { t, h, w, ph } of u.tongues) {
+      if (!t.visible) continue;
+      const sc = w * (0.4 + 0.6 * k) * (0.92 + 0.08 * Math.sin(age * 23 + ph));
+      t.scale.set(sc, h * k * (0.8 + 0.25 * Math.sin(age * 17 + ph)) + 0.01, sc);
+      t.rotation.set(Math.cos(age * 8 + ph) * 0.16, 0, Math.sin(age * 9 + ph) * 0.16);
+    }
   }
   // Bloques ardiendo
   for (let n = G.burning.length - 1; n >= 0; n--) {

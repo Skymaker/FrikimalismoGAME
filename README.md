@@ -139,6 +139,12 @@ La llave es un ZPM propio (`modelos/llave.glb`, 20 KB, sin texturas) con los col
 rojo con líneas de plomo y la tapa en flor. Flota, gira y brilla con un halo ámbar que late, para que destaque entre los
 bloques. Bloqueada (mientras quedan enemigos) se ve semitransparente y sin brillo.
 
+Las llamas son **lenguas de fuego** (`modelos/llama.glb`, una sola lengua amarilla en la base y roja en la punta):
+7 en la casilla de la bomba y 5 en cada casilla de los brazos, cada una con su altura y su baile. La explosión **se
+expande** desde el centro: llega a cada casilla 0,05 s después que a la anterior (0,2 s en total como mucho, por largo
+que sea el alcance) y cada tramo sale estirándose hacia fuera con un pequeño rebote. Es solo el dibujo: la llama quema
+desde el primer momento en todo su alcance.
+
 ## Enemigos
 
 Los enemigos no saben dónde están las bombas: solo se apartan de las que ven. Ven una bomba si está en su campo de visión
