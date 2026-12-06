@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <!-- Fuente festiva y redondeada para el aviso «MX Dollars» -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Bangers&display=swap">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -193,6 +193,79 @@
   .row button .ic{width:20px;height:20px;vertical-align:middle}
   .helpGrid .ic{width:18px;height:18px}
   .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;z-index:30;background:#1d2340}
+  /* ===================== Tema Cómic =====================
+     Tramado de puntos, contornos negros gruesos, sombras duras, letra de viñeta (Bangers) y bocadillos.
+     Va al final para sustituir a los estilos de arriba; la bomba del logo del menú es la de siempre. */
+  :root{--ink:#111;--comicY:#ffe14d;--comicR:#ff3b30;--comicB:#4dc9ff;--comicFont:"Bangers","Lilita One",system-ui,sans-serif;
+    --dots:radial-gradient(circle,rgba(0,0,0,.12) 1.3px,transparent 1.7px) 0 0/10px 10px}
+  .card{background:var(--comicY) var(--dots);color:var(--ink);border:4px solid var(--ink);border-radius:6px;box-shadow:8px 8px 0 var(--ink)}
+  .card h1{font-family:var(--comicFont);font-weight:400;letter-spacing:1px;font-size:36px;color:var(--comicR);
+    -webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--ink)}
+  .card h1 .ic{filter:drop-shadow(2px 2px 0 var(--ink))}
+  .card h2{font-family:var(--comicFont);font-weight:400;font-size:21px;letter-spacing:1px;opacity:1;color:var(--ink)}
+  .card p{opacity:1}
+  .card .hint{opacity:.8}
+  /* Cabecera del menú: la bomba se queda igual; el título, de viñeta */
+  #menu .card{transform:rotate(-1deg)}
+  .card h1.logo{text-shadow:none;-webkit-text-stroke:0}
+  .logoTitle{font-family:var(--comicFont);font-size:min(56px,14vw);letter-spacing:2px;transform:rotate(-3deg);padding:6px 4px 8px}
+  .logoTitle::before{display:none}
+  .logoTitle span{background:none;color:var(--comicR);-webkit-text-fill-color:var(--comicR);-webkit-text-stroke:2.5px var(--ink);
+    paint-order:stroke fill;text-shadow:4px 4px 0 var(--ink)}
+  #menu .card > p{display:inline-block;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:4px 12px;font-weight:800;font-size:14px;margin:6px 0 4px}
+  /* Botones */
+  .btn{font-family:var(--comicFont);font-weight:400;font-size:24px;letter-spacing:1px;padding:10px 12px;border:3px solid var(--ink);border-radius:6px;
+    background:var(--comicR);color:#fff;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill;box-shadow:4px 4px 0 var(--ink);
+    transition:transform .08s,box-shadow .08s}
+  .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+  .btn.sec{background:var(--comicB);color:var(--ink);-webkit-text-stroke:0;font-size:20px}
+  .btn .ic{-webkit-text-stroke:0}
+  /* Listas, filas y casillas */
+  .row{background:#fff;border:3px solid var(--ink);border-radius:6px;color:var(--ink)}
+  .row small{opacity:.7}
+  .row button{background:var(--comicB);color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
+  .row button.play{background:var(--comicR)}
+  .row button.switch{background:#c9c9c9}
+  .row button.switch::after{top:8px;left:5px;border:2px solid var(--ink)}
+  .row button.switch.on{background:#39d98a}
+  .groupLevels{background:rgba(255,255,255,.7);border:2px solid var(--ink);border-radius:6px}
+  .empty{opacity:.75}
+  .goal,.stats span,.helpGrid div{background:#fff;border:3px solid var(--ink);border-radius:6px;color:var(--ink)}
+  .stats span{border-radius:16px;font-family:var(--comicFont);font-weight:400;font-size:19px;letter-spacing:.5px}
+  .record{font-family:var(--comicFont);font-weight:400;font-size:26px;color:var(--comicR);-webkit-text-stroke:1px var(--ink);text-shadow:2px 2px 0 var(--ink)}
+  .bgTile{border:3px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+  .bgTile.on{border-color:var(--comicR);outline:3px solid var(--ink)}
+  .bgTile.add{border:3px dashed var(--ink);color:var(--ink)}
+  .bgColor label{background:#fff;border:3px solid var(--ink);border-radius:6px}
+  /* Carrusel de niveles */
+  .slide canvas{border:3px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink)}
+  .slide.cur canvas{outline:4px solid var(--comicR);outline-offset:2px}
+  .carSizer b,.slide b{font-family:var(--comicFont);font-weight:400;font-size:22px;letter-spacing:1px;line-height:26px}
+  .carNav{background:#fff;color:var(--ink);border:3px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+  /* Marcador: bocadillos blancos con contorno; las vidas, en rojo */
+  .chip{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:16px;font-family:var(--comicFont);font-weight:400;
+    font-size:20px;letter-spacing:.5px;padding:2px 11px;box-shadow:3px 3px 0 var(--ink)}
+  .chip b{font-weight:400}
+  #cLives{background:var(--comicR);color:#fff}
+  .chip.warn{background:var(--comicY)}
+  .chip.warn b{color:var(--comicR);-webkit-text-stroke:.6px var(--ink)}
+  .iconbtn{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:50%;box-shadow:3px 3px 0 var(--ink)}
+  /* Aviso de objeto: bocadillo inclinado */
+  .popup{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--ink);
+    font-family:var(--comicFont);font-weight:400;font-size:24px;letter-spacing:1px}
+  /* Joystick y botón de bomba (un estallido amarillo) */
+  #joyBase{background:rgba(255,255,255,.55);border:3px solid var(--ink);opacity:.75}
+  #joyKnob{background:var(--comicB);border:3px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+  #bombBtn{width:116px;height:116px;border:0;border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3l9 19 22-9-6 23 21 9-19 13 11 21-24-4-4 24-14-19-15 18-3-24-24 3 12-21-19-14 22-8-7-23 22 10z' fill='%23ffe14d' stroke='%23111' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    box-shadow:none;filter:drop-shadow(4px 4px 0 var(--ink));right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))}
+  #bombBtn.on{transform:translate(3px,3px) scale(.95);box-shadow:none;filter:drop-shadow(1px 1px 0 var(--ink))}
+  /* Presentación del nivel, avisos y AR */
+  #intro{background:var(--comicY) var(--dots);color:var(--ink);border:4px solid var(--ink);border-radius:6px;box-shadow:7px 7px 0 var(--ink)}
+  #intro h2{font-family:var(--comicFont);font-weight:400;font-size:34px;letter-spacing:1px}
+  #intro b{font-family:var(--comicFont);font-weight:400;font-size:40px;color:var(--comicR);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--ink)}
+  #toast{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink)}
+  #arHint{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink)}
+  .loading{background:var(--comicY) var(--dots);color:var(--ink);font-family:var(--comicFont);font-weight:400;font-size:34px;letter-spacing:1px}
 </style>
 
 <script type="importmap">

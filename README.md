@@ -26,6 +26,10 @@ Controles: joystick táctil + botón de bomba, o WASD/flechas + espacio en PC (E
 
 ## Menú
 
+- **Estilo Cómic** en toda la interfaz del juego: paneles amarillos con tramado de puntos, contornos negros gruesos,
+  sombras duras y letra de viñeta (Bangers). El marcador y los avisos son bocadillos blancos (las vidas, en rojo), el
+  botón de bomba es un estallido amarillo y el título FRIKIBOMBER va en rojo inclinado. La bomba del logo de
+  Frikimalismo FM es la de siempre. Todo está en el bloque «Tema Cómic» al final del CSS de `juego.html`.
 - El menú principal solo tiene **Jugar**, **Cómo jugar**, **Configuración** y el **carrusel de niveles**: el nivel elegido
   en el centro (vista previa del mapa y nombre) y sus vecinos cortados a los lados, desvaneciéndose hacia fuera. Se cambia
   deslizando, con las flechas (también del teclado) o tocando uno de los lados; tocar el del centro o Intro lo juega.
