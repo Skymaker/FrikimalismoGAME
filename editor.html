@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d2340">
 <title>Frikibomber — Editor de niveles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&display=swap">
 <style>
   :root{--accent:#ffb703;--bg:#1d2340;--panel:#262d52;--row:#323a68;--line:#3d4680;--bad:#ff6b6b;--warn:#ffd166;--ok:#06d6a0}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y} /* sin zoom con dos dedos */
@@ -142,6 +144,67 @@
     #btn3d{display:none}
     #top .lbl{display:none}
   }
+  /* ===================== Tema Cómic (como en el juego) =====================
+     Tramado de puntos, contornos negros gruesos, sombras duras, letra de viñeta (Bangers) y bocadillos.
+     Va al final para sustituir a los estilos de arriba. */
+  :root{--ink:#111;--comicY:#ffe14d;--comicR:#ff3b30;--comicB:#4dc9ff;--comicFont:"Bangers",system-ui,sans-serif;
+    --dots:radial-gradient(circle,rgba(0,0,0,.12) 1.3px,transparent 1.7px) 0 0/10px 10px}
+  :root{--panel:#fff8dc;--row:#fff;--line:#111;--bad:#d62828;--warn:#b7791f;--ok:#138a5e}
+  html,body{color:var(--ink)}
+  /* Barra superior: tira amarilla de viñeta */
+  #top{background:var(--comicY) var(--dots);border-bottom:4px solid var(--ink)}
+  #top .logo{font-family:var(--comicFont);font-weight:400;font-size:24px;letter-spacing:1px;color:var(--comicR);
+    -webkit-text-stroke:1.2px var(--ink);paint-order:stroke fill;text-shadow:2px 2px 0 var(--ink)}
+  #lvName{background:#fff;border:3px solid var(--ink);border-radius:6px;color:var(--ink)}
+  #lvName:focus{border-color:var(--comicR)}
+  #dirty{background:var(--comicR);border:2px solid var(--ink);width:14px;height:14px}
+  .tb{background:var(--comicB);color:var(--ink);border:3px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink);
+    font-family:var(--comicFont);font-weight:400;font-size:17px;letter-spacing:.5px;padding:5px 10px}
+  .tb.main{background:var(--comicR);color:#fff;-webkit-text-stroke:.8px var(--ink);paint-order:stroke fill}
+  .tb.icon{padding:5px 0}
+  .tb:active:not(:disabled),.btn:active,.mini:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  /* Panel lateral */
+  #side{background:var(--panel) var(--dots);border-right:4px solid var(--ink)}
+  .tabs{background:var(--comicY);border-bottom:3px solid var(--ink);gap:4px}
+  .tabs button{font-family:var(--comicFont);font-weight:400;font-size:15px;letter-spacing:.5px;opacity:1;color:var(--ink);
+    border:3px solid transparent;border-bottom:0;margin-bottom:-3px}
+  .tabs button.on{background:var(--panel);border-color:var(--ink)}
+  .panel h3{font-family:var(--comicFont);font-weight:400;font-size:19px;letter-spacing:1px;opacity:1;text-transform:none;color:var(--comicR);
+    -webkit-text-stroke:.6px var(--ink);paint-order:stroke fill}
+  .hint{opacity:.8}
+  .tool{background:#fff;border:3px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink);color:var(--ink)}
+  .tool.on{background:var(--comicY);border-color:var(--ink);outline:3px solid var(--comicR);outline-offset:1px}
+  .sw{border:2px solid var(--ink)}
+  .f input[type=number],.f select,.f input[type=text],.slot select{background:#fff;border:2.5px solid var(--ink);border-radius:6px;color:var(--ink)}
+  .btn{background:var(--comicB);color:var(--ink);border:3px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink);
+    font-family:var(--comicFont);font-weight:400;font-size:18px;letter-spacing:.5px;padding:6px}
+  .btn.main{background:var(--comicR);color:#fff;-webkit-text-stroke:.8px var(--ink);paint-order:stroke fill}
+  .btn.bad{background:#ff8a80}
+  .mini{background:var(--comicB);color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
+  .box,.asset{background:#fff;border:3px solid var(--ink);border-radius:6px}
+  .thumb{background-color:#fff3b0;border:2px solid var(--ink);border-radius:6px}
+  .asset input{color:var(--ink)}
+  .asset input:focus{border-color:var(--ink)}
+  .tag{background:var(--comicB);color:var(--ink);border:1.5px solid var(--ink)}
+  .tag.use{background:#9ff0c8}
+  /* Mapa y vista 3D */
+  #gridWrap{background:#fffdf3 var(--dots)}
+  #status{background:#fff;border-top:3px solid var(--ink);color:var(--ink)}
+  #coords{opacity:.75}
+  .diffBar,.diffRow .t{background:#fff;border:2px solid var(--ink)}
+  .diffTime{background:#fff;border:2px solid var(--ink)}
+  .diffRow.main .t i{background:var(--comicR)}
+  #prevWrap{border-left:4px solid var(--ink)}
+  #prevBar span,#prevBar button{background:#fff;color:var(--ink);border:2.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+  /* Diálogos y avisos */
+  .card{background:var(--comicY) var(--dots);color:var(--ink);border:4px solid var(--ink);border-radius:6px;box-shadow:8px 8px 0 var(--ink)}
+  .card h2{font-family:var(--comicFont);font-weight:400;font-size:30px;letter-spacing:1px;color:var(--comicR);
+    -webkit-text-stroke:1.2px var(--ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--ink)}
+  .row{background:#fff;border:3px solid var(--ink);border-radius:6px}
+  .row.cur{outline:3px solid var(--comicR);outline-offset:1px}
+  .row button{background:var(--comicB);color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
+  .row button.go{background:var(--comicR)}
+  #toast{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink)}
 </style>
 </head>
 <body>

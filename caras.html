@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Frikibomber — Caras y paquetes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&display=swap">
 <style>
   :root{--accent:#ffb703;--card:#262d52;--row:#323a68}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -92,6 +94,49 @@
   #toast.show{opacity:1}
   .ic{width:1.2em;height:1.2em;vertical-align:-.25em;flex:none;display:inline-block}
   .row button .ic{width:20px;height:20px;vertical-align:middle}
+  /* ===================== Tema Cómic (como en el juego) =====================
+     Tramado de puntos, contornos negros gruesos, sombras duras, letra de viñeta (Bangers) y bocadillos.
+     Va al final para sustituir a los estilos de arriba. */
+  :root{--ink:#111;--comicY:#ffe14d;--comicR:#ff3b30;--comicB:#4dc9ff;--comicFont:"Bangers",system-ui,sans-serif;
+    --dots:radial-gradient(circle,rgba(0,0,0,.12) 1.3px,transparent 1.7px) 0 0/10px 10px}
+  html{color:var(--ink)}
+  .top h1{font-family:var(--comicFont);font-weight:400;font-size:34px;letter-spacing:1px;color:var(--comicR);
+    -webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--ink)}
+  .top h1 .ic{filter:drop-shadow(2px 2px 0 var(--ink))}
+  .top a{background:var(--comicB);color:var(--ink);border:3px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink);
+    font-family:var(--comicFont);font-weight:400;font-size:20px;letter-spacing:.5px;padding:6px 12px}
+  .card{background:var(--comicY) var(--dots);color:var(--ink);border:4px solid var(--ink);border-radius:6px;box-shadow:8px 8px 0 var(--ink)}
+  .card h2{font-family:var(--comicFont);font-weight:400;font-size:22px;letter-spacing:1px;opacity:1;text-transform:none;color:var(--ink)}
+  .hint{opacity:.8}
+  .btn{background:var(--comicR);color:#fff;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill;border:3px solid var(--ink);border-radius:6px;
+    box-shadow:4px 4px 0 var(--ink);font-family:var(--comicFont);font-weight:400;font-size:22px;letter-spacing:1px;padding:8px}
+  .btn.sec{background:var(--comicB);color:var(--ink);-webkit-text-stroke:0}
+  .btn.small{font-size:18px;padding:5px}
+  .btn.danger{background:#ff8a80;color:var(--ink);-webkit-text-stroke:0}
+  .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+  .row{background:#fff;border:3px solid var(--ink);border-radius:6px}
+  .row.sel{outline:3px solid var(--comicR);outline-offset:1px;border-color:var(--ink)}
+  .row button{background:var(--comicB);color:var(--ink);border:2.5px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
+  .row button.on{background:var(--comicR);color:#fff}
+  .row .faces span{border:2px solid var(--ink);background-color:#fff3b0}
+  .badge{background:var(--comicR);color:#fff;border:2px solid var(--ink)}
+  .packHead input,.faceBar input{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:6px}
+  .tabs button,.seg button{background:#fff;color:var(--ink);border:2.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink);
+    font-family:var(--comicFont);font-weight:400;font-size:17px;letter-spacing:.5px}
+  .tabs button{border-radius:16px}.seg button{border-radius:6px}
+  .tabs button.on,.seg button.on{background:var(--comicR);color:#fff;-webkit-text-stroke:.6px var(--ink);paint-order:stroke fill}
+  .tabs button img{border:1.5px solid var(--ink)}
+  .who,.faceBar{background:#fff;border:3px solid var(--ink);border-radius:6px}
+  .stageBox{border:4px solid var(--ink);border-radius:6px;box-shadow:5px 5px 0 var(--ink);
+    background:repeating-conic-gradient(#fff 0 25%,#fff3b0 0 50%) 0 0/24px 24px}
+  .busy{background:rgba(255,225,77,.92);color:var(--ink)}
+  .gallery .face{background-color:#fff;border:3px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+  .gallery .face.on{outline:3px solid var(--comicR);outline-offset:1px;border-color:var(--ink)}
+  .gallery .face.who::after{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
+  .gallery .face button{background:var(--comicB);color:var(--ink);border:2px solid var(--ink)}
+  .gallery .face button.del{background:var(--comicR);color:#fff}
+  .faceBar .thumb{border:2px solid var(--ink);border-radius:6px}
+  #toast{background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink)}
 </style>
 </head>
 <body>
