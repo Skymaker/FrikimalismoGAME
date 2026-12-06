@@ -2335,12 +2335,21 @@ function makeEnemy(e, cfg, face) {
     speed: cfg.speed, hp: cfg.hp, hitT: 0, alive: true, deathT: 0,
     passBombs: new Set(), activeBombs: 0, maxBombs: 1, range: 2, bombCooldown: 2 + Math.random() * 2,
     knownBombs: new Set(), // bombas que ha visto (o puesto él): solo de esas se aparta
+    ignoredBombs: new Set(), // de las que conoce, las que ha decidido no temer (ENEMY_IGNORE)
   };
 }
 
 // Visión de los enemigos: no saben dónde están las bombas. Ven una si está dentro de su campo de visión
 // (120°, 60° a cada lado de hacia donde miran), a menos de ENEMY_SIGHT casillas y sin muros ni bloques
 // en medio. Una vez vista la recuerdan hasta que explota.
+// Al enterarse de una bomba (verla, toparse con ella o ponerla), con 1/6 de probabilidad le hacen caso omiso: no se
+// apartan de su explosión (aunque siguen sin poder atravesarla). El jefe no: él siempre las evita.
+const ENEMY_IGNORE = 1 / 6;
+function learnBomb(e, b) {
+  if (e.knownBombs.has(b)) return;
+  e.knownBombs.add(b);
+  if (e.ignoredBombs && Math.random() < ENEMY_IGNORE) e.ignoredBombs.add(b);
+}
 const ENEMY_FOV = Math.cos(THREE.MathUtils.degToRad(120 / 2));
 const ENEMY_SIGHT = 10;
 function enemySeesBomb(e, b) {
@@ -2359,15 +2368,15 @@ function enemySeesBomb(e, b) {
   return true;
 }
 function updateEnemySight(e) {
-  for (const b of e.knownBombs) if (b.exploded || !G.bombs.includes(b)) e.knownBombs.delete(b);
-  for (const b of G.bombs) if (!e.knownBombs.has(b) && enemySeesBomb(e, b)) e.knownBombs.add(b);
+  for (const b of e.knownBombs) if (b.exploded || !G.bombs.includes(b)) { e.knownBombs.delete(b); e.ignoredBombs?.delete(b); }
+  for (const b of G.bombs) if (!e.knownBombs.has(b) && enemySeesBomb(e, b)) learnBomb(e, b);
 }
 
 // Mapa de peligro de un enemigo: 2 = llama, 1 = alcance de una bomba que conoce, 0 = seguro (para él)
 function computeDanger(e) {
   const D = G.danger;
   D.fill(0);
-  for (const b of e.knownBombs) for (const i of blastTiles(b.x, b.y, b.range)) D[i] = 1;
+  for (const b of e.knownBombs) if (!e.ignoredBombs?.has(b)) for (const i of blastTiles(b.x, b.y, b.range)) D[i] = 1;
   for (const f of G.flames.values()) D[idx(f.x, f.y)] = 2;
 }
 function blastTiles(x, y, range) {
@@ -2481,7 +2490,7 @@ function updateEnemy(e, dt) {
     // Si el destino se ha bloqueado (p. ej. una bomba), volver a la casilla anterior
     if ((e.tx !== e.cx || e.ty !== e.cy) && !enemyCanEnter(e, e.tx, e.ty, 2, true)) {
       const b = G.bombAt[idx(e.tx, e.ty)];
-      if (b) e.knownBombs.add(b); // se ha topado con ella: ahora sí sabe que está ahí
+      if (b) learnBomb(e, b); // se ha topado con ella: ahora sí sabe que está ahí
       e.tx = e.cx; e.ty = e.cy; e.dir = [-e.dir[0], -e.dir[1]];
     }
     const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy);
@@ -2763,7 +2772,7 @@ function placeBombAt(owner, x, y) {
   G.bombs.push(b);
   G.bombAt[i] = b;
   owner.activeBombs++;
-  owner.knownBombs?.add(b); // un enemigo sabe dónde ha puesto su bomba
+  if (owner.knownBombs) learnBomb(owner, b); // un enemigo sabe dónde ha puesto su bomba
   for (const ent of [G.player, ...G.enemies])
     if (occupies(ent, x, y)) ent.passBombs.add(b);
   return b;

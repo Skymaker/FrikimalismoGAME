@@ -144,6 +144,8 @@ bloques. Bloqueada (mientras quedan enemigos) se ve semitransparente y sin brill
 Los enemigos no saben dónde están las bombas: solo se apartan de las que ven. Ven una bomba si está en su campo de visión
 (120°, hacia donde miran), a menos de 10 casillas y sin muros ni bloques en medio; también las suyas y aquellas con las que
 se topan. Una vez vista, la recuerdan hasta que explota. Las llamas sí las evitan siempre.
+Al enterarse de una bomba (verla, toparse con ella o ponerla), con **1/6** de probabilidad le hacen caso omiso: no se
+apartan de su explosión, aunque siguen sin poder atravesarla. Maximus Influencer no: siempre las evita.
 
 Tocar a un enemigo es morir, pero solo cuenta su cuerpo: sus centros tienen que estar a menos de 0,45 casillas
 (se puede pasar rozándole).
