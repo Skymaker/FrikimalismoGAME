@@ -124,6 +124,9 @@ Todas las fases están hechas:
 ## Mejoras
 
 - Al morir se pierden todas las mejoras (bombas, alcance, velocidad, patada y atravesar). Cada nivel puede desactivarlo en Reglas.
+- Al pasar al siguiente nivel por la salida («Siguiente nivel») se conservan las mejoras conseguidas: bombas, alcance,
+  velocidad, patada y atravesar bloques, sin pasar de los topes del nuevo nivel. El escudo y las vidas no: cada nivel empieza
+  con las suyas. Reintentar un nivel o empezarlo desde el menú lo empieza sin mejoras.
 - Opción «Mejoras: aleatorias en cada partida» en el menú y en la pausa: reparte las mismas mejoras del nivel en bloques al azar cada vez que se juega.
 
 ## Realidad aumentada

@@ -1809,6 +1809,15 @@ async function startLevel(raw, opts = {}) {
   G.disposables.push(face.tex);
   G.player = makePlayer(L.player.x, L.player.y, color, face, SK.player.costume || DEFAULT_COSTUME);
   board.add(G.player.mesh);
+  // Viene de ganar el nivel anterior por «Siguiente nivel»: conserva sus mejoras (sin pasar de los topes de este nivel)
+  if (carryUpgrades && !preview) {
+    const P = G.player, R = G.rules, c = carryUpgrades;
+    P.maxBombs = Math.min(R.maxBombs, Math.max(P.maxBombs, c.maxBombs));
+    P.range = Math.min(R.maxRange, Math.max(P.range, c.range));
+    P.speed = Math.min(R.maxSpeed, Math.max(P.speed, c.speed));
+    P.canKick ||= c.canKick; P.wallPass ||= c.wallPass;
+  }
+  carryUpgrades = null;
 
   /* Enemigos: una textura de cara por tipo */
   const enemyFaces = {};
@@ -3491,9 +3500,14 @@ function nextLevelIndex(id) {
   const i = Carousel.items.findIndex(L => L.id === id);
   return i >= 0 && Carousel.items[i + 1] ? i + 1 : -1;
 }
+/* Mejoras que se llevan al siguiente nivel al pasar por la salida: bombas, alcance, velocidad, patada y atravesar
+   bloques. El escudo (dura unos segundos) y las vidas no: cada nivel empieza con las suyas. */
+let carryUpgrades = null;
 $('#btnNext').onclick = () => {
   const j = currentLevel ? nextLevelIndex(currentLevel.id) : -1;
   if (j < 0) return;
+  const P = G?.player;
+  carryUpgrades = P ? { maxBombs: P.maxBombs, range: P.range, speed: P.speed, canKick: P.canKick, wallPass: P.wallPass } : null;
   selectLevel(j); playSelected();
 };
 $('#carPrev').onclick = () => selectLevel(Carousel.i - 1);
